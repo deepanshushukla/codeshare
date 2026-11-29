@@ -426,11 +426,11 @@ describe('owner-only privacy switch', () => {
 });
 
 describe('anonymous visitors', () => {
-  test('the anonymous creator of a room gets the switch, and it opens signup instead of toggling', async () => {
+  test('the anonymous creator of a room gets the switch, and it opens sign-in instead of toggling', async () => {
     const onTogglePrivacy = vi.fn();
     renderHeader({ isOwner: true, isAnonymous: true, onTogglePrivacy });
     await userEvent.click(screen.getByRole('switch', { name: /private room/i }));
-    expect(await screen.findByRole('heading', { name: /sign up/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /log in/i })).toBeInTheDocument();
     expect(onTogglePrivacy).not.toHaveBeenCalled();
   });
 

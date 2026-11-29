@@ -261,16 +261,15 @@ export default function Landing() {
       {/*
         Opened only by selecting "Private" while anonymous (see
         handleVisibilitySelect above) -- not AccountMenu's own login modal.
-        `initialMode="signup"` since the common case here is a first-time
-        visitor who wants a private room, not an existing account holder
-        already covered by the header's AccountMenu. `onSuccess` is what
+        Opens on sign-in like every other entry point; first-time visitors
+        pick Google/GitHub or "Create an account" from there. `onSuccess` is what
         actually flips the toggle: until a login genuinely succeeds, the
         link keeps carrying `private=0`.
       */}
       <AuthModal
         open={authModalOpen}
         onOpenChange={setAuthModalOpen}
-        initialMode="signup"
+        initialMode="login"
         onSuccess={() => {
           setPrivacyOverride(true);
           if (privateRoomPending) {
@@ -526,6 +525,8 @@ export default function Landing() {
           <span className={styles.footerLinks}>
             <Link to="/javascript-compiler">JavaScript Compiler</Link>
             <Link to="/react-playground">React Playground</Link>
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/terms">Terms</Link>
           </span>
           <span>© 2026 CodeShare</span>
         </div>

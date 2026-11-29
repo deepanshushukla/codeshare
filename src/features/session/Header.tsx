@@ -201,7 +201,7 @@ export default function Header({
         onOpenChange={(open) => {
           if (!open) setAuthMode(null);
         }}
-        initialMode={authMode ?? 'login'}
+        initialMode="login"
         // Opened from the Private switch: if they log in to an existing
         // account instead of signing up, this room moves to that account and
         // goes private in the same step (see loginWithPassword).

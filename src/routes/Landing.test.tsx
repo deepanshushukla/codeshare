@@ -315,10 +315,9 @@ test('logged-out: selecting Private opens AuthModal instead of changing the link
 test('logged-out: a successful login in the opened modal switches the toggle to Private', async () => {
   renderLanding();
   await userEvent.click(await screen.findByRole('button', { name: /^private$/i }));
-  // Drive the modal to success exactly as AuthModal.test.tsx's signup case
-  // does -- Landing opens AuthModal with initialMode="signup" (see the task
-  // brief's Step 3), so this reuses that already-covered flow (email+password
-  // -> OTP -> onSuccess) rather than re-deriving it here.
+  // The modal opens on sign-in; a first-time visitor switches to sign-up and
+  // drives the already-covered flow (email+password -> OTP -> onSuccess).
+  await userEvent.click(screen.getByRole('button', { name: /create an account/i }));
   await userEvent.type(screen.getByLabelText(/email/i), 'new@b.com');
   await userEvent.type(screen.getByLabelText(/password/i), 'secret123');
   await userEvent.click(screen.getByRole('button', { name: /sign up/i }));
@@ -346,11 +345,11 @@ describe('private mode highlight', () => {
     expect(screen.getByText(/rooms start public/i)).toBeInTheDocument();
   });
 
-  test('logged out: "Create a private room" opens signup, since private rooms need an account', async () => {
+  test('logged out: "Create a private room" opens sign-in, since private rooms need an account', async () => {
     renderLanding();
     const section = screen.getByRole('region', { name: /private mode/i });
     await userEvent.click(within(section).getByRole('button', { name: /create a private room/i }));
-    expect(await screen.findByRole('heading', { name: /sign up/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /log in/i })).toBeInTheDocument();
   });
 
   test('logged in: "Create a private room" links straight to a private room', async () => {

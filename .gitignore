@@ -35,3 +35,6 @@ supabase/.temp
 # Subagent-driven-development scratch workspace (ledgers, briefs, review
 # packages) -- per-plan working state, not something to track
 .superpowers/
+
+# Supabase CLI secrets (OAuth client secrets)
+supabase/.env

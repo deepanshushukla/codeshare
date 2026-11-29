@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AuthModal from './AuthModal';
 import {
-  signUpWithEmail, verifySignupOtp, loginWithPassword,
+  signUpWithEmail, verifySignupOtp, loginWithPassword, loginWithOAuth,
   requestPasswordReset, verifyPasswordResetOtp, setNewPassword,
   resetSupabaseMock,
 } from '../../test/supabaseMock';
@@ -139,5 +139,34 @@ describe('AuthModal', () => {
     await userEvent.click(screen.getByRole('button', { name: /^sign up$/i }));
     await screen.findByLabelText(/code/i);
     expect(screen.getByText(/127\.0\.0\.1:54324/)).toBeInTheDocument();
+  });
+
+  test('opens on sign-in by default, with Google and GitHub alongside email', () => {
+    render(<AuthModal open onOpenChange={() => {}} />);
+    expect(screen.getByRole('heading', { name: /log in/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue with github/i })).toBeInTheDocument();
+  });
+
+  test('Google/GitHub start OAuth directly -- no password, no OTP step', async () => {
+    const { unmount } = render(<AuthModal open onOpenChange={() => {}} initialMode="login" makePrivateRoomId="room9" />);
+    await userEvent.click(screen.getByRole('button', { name: /continue with github/i }));
+    expect(loginWithOAuth).toHaveBeenCalledWith('github', { makePrivateRoomId: 'room9' });
+    // The browser is leaving for the provider: no code step, buttons locked.
+    expect(screen.queryByLabelText(/^code$/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeDisabled();
+    unmount();
+
+    render(<AuthModal open onOpenChange={() => {}} initialMode="signup" />);
+    await userEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(loginWithOAuth).toHaveBeenLastCalledWith('google', { makePrivateRoomId: undefined });
+  });
+
+  test('an OAuth start failure is shown in the modal', async () => {
+    loginWithOAuth.mockResolvedValueOnce({ error: { message: 'Unsupported provider: provider is not enabled' } });
+    render(<AuthModal open onOpenChange={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(await screen.findByText(/provider is not enabled/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeEnabled();
   });
 });
