@@ -176,6 +176,10 @@ export const loginWithPassword = vi.fn(
     claimedRoomIds: [],
   }),
 );
+export const loginWithOAuth = vi.fn(
+  async (..._args: unknown[]): Promise<{ error: { message: string } | null }> => ({ error: null }),
+);
+export type OAuthProvider = 'google' | 'github';
 export const ROOMS_CLAIMED_EVENT = 'codeshare:rooms-claimed';
 export type RoomsClaimedDetail = { roomIds: string[] };
 export const requestPasswordReset = vi.fn(async (): Promise<{ error: { message: string } | null }> => ({ error: null }));
@@ -307,6 +311,7 @@ export function resetSupabaseMock(): void {
   signUpWithEmail.mockClear();
   verifySignupOtp.mockClear();
   loginWithPassword.mockClear();
+  loginWithOAuth.mockClear();
   requestPasswordReset.mockClear();
   verifyPasswordResetOtp.mockClear();
   setNewPassword.mockClear();

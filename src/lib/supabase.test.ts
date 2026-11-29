@@ -8,11 +8,17 @@ const signInWithPassword = vi.fn().mockResolvedValue({ error: null });
 const resetPasswordForEmail = vi.fn().mockResolvedValue({ error: null });
 const updateUser = vi.fn().mockResolvedValue({ error: null });
 const signOut = vi.fn().mockResolvedValue({ error: null });
+const signInWithOAuth = vi.fn().mockResolvedValue({ error: null });
+const authListeners: ((event: string, session: unknown) => void)[] = [];
+const onAuthStateChange = vi.fn((callback: (event: string, session: unknown) => void) => {
+  authListeners.push(callback);
+  return { data: { subscription: { unsubscribe: vi.fn() } } };
+});
 const rpc = vi.fn().mockResolvedValue({ data: [{ exists_: true, is_private: true, owner_id: 'u1', session_type: 'react' }], error: null });
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    auth: { signInAnonymously, getSession, signUp, verifyOtp, signInWithPassword, resetPasswordForEmail, updateUser, signOut },
+    auth: { signInAnonymously, getSession, signUp, verifyOtp, signInWithPassword, signInWithOAuth, onAuthStateChange, resetPasswordForEmail, updateUser, signOut },
     rpc,
   }),
 }));
@@ -27,6 +33,8 @@ beforeEach(() => {
   updateUser.mockClear();
   signOut.mockClear();
   rpc.mockClear();
+  signInWithOAuth.mockClear();
+  window.localStorage.clear();
 });
 
 describe('ensureAnonymousSession', () => {
@@ -159,5 +167,71 @@ describe('auth wrappers', () => {
     const { fetchSessionAccess } = await import('./supabase');
     const result = await fetchSessionAccess('no-such-room');
     expect(result).toEqual({ exists: false, isPrivate: false, ownerId: null, sessionType: null });
+  });
+});
+
+describe('Google/GitHub sign-in', () => {
+  test('from an anonymous session it parks a room claim, then redirects back to this page', async () => {
+    getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'anon-1', is_anonymous: true } } } });
+    rpc.mockResolvedValueOnce({ data: 'claim-token', error: null });
+    const { loginWithOAuth } = await import('./supabase');
+
+    const result = await loginWithOAuth('github', { makePrivateRoomId: 'room1' });
+
+    expect(result).toEqual({ error: null });
+    expect(rpc).toHaveBeenCalledWith('create_room_claim');
+    expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'github', options: { redirectTo: window.location.href } });
+    const parked = JSON.parse(window.localStorage.getItem('codeshare:pending-room-claim')!);
+    expect(parked).toMatchObject({ token: 'claim-token', makePrivateRoomId: 'room1' });
+  });
+
+  test('the return URL drops any #fragment, so the provider tokens are not appended after a stray #', async () => {
+    getSession.mockResolvedValueOnce({ data: { session: null } });
+    window.history.replaceState(null, '', '/code/abc?type=react#');
+    const { loginWithOAuth } = await import('./supabase');
+
+    await loginWithOAuth('google');
+
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/code/abc?type=react` },
+    });
+    window.history.replaceState(null, '', '/');
+  });
+
+  test('a failed redirect start drops the parked claim', async () => {
+    getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'anon-1', is_anonymous: true } } } });
+    rpc.mockResolvedValueOnce({ data: 'claim-token', error: null });
+    signInWithOAuth.mockResolvedValueOnce({ error: { message: 'provider is not enabled' } });
+    const { loginWithOAuth } = await import('./supabase');
+
+    const result = await loginWithOAuth('google');
+
+    expect(result.error).toEqual({ message: 'provider is not enabled' });
+    expect(window.localStorage.getItem('codeshare:pending-room-claim')).toBeNull();
+  });
+
+  test('back from the provider with a real session, the parked claim is redeemed once', async () => {
+    await import('./supabase');
+    window.localStorage.setItem(
+      'codeshare:pending-room-claim',
+      JSON.stringify({ token: 'claim-token', makePrivateRoomId: 'room1', createdAt: Date.now() }),
+    );
+    rpc.mockResolvedValueOnce({ data: ['room1'], error: null });
+    const heard = vi.fn();
+    window.addEventListener('codeshare:rooms-claimed', heard);
+
+    // An anonymous session must not redeem it.
+    for (const listener of authListeners) listener('INITIAL_SESSION', { user: { id: 'anon-1', is_anonymous: true } });
+    expect(window.localStorage.getItem('codeshare:pending-room-claim')).not.toBeNull();
+
+    for (const listener of authListeners) listener('SIGNED_IN', { user: { id: 'u1', is_anonymous: false } });
+    for (const listener of authListeners) listener('TOKEN_REFRESHED', { user: { id: 'u1', is_anonymous: false } });
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+    window.removeEventListener('codeshare:rooms-claimed', heard);
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('claim_anonymous_rooms', { p_token: 'claim-token', p_make_private: 'room1' });
+    expect(window.localStorage.getItem('codeshare:pending-room-claim')).toBeNull();
   });
 });

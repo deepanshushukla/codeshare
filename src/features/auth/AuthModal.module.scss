@@ -194,3 +194,55 @@
     cursor: default;
   }
 }
+
+.oauth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.oauthButton {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.6rem 1rem;
+  font: 600 14px var(--font-sans);
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--acc);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 500 12px var(--font-sans);
+  color: var(--muted);
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line2);
+  }
+}

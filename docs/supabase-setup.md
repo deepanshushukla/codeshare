@@ -193,3 +193,54 @@ at the hosted project. Never commit either `.env` file — only
 Re-pushing auth config: `supabase config push` sends the whole `config.toml`,
 whose `site_url` is the local one — push from a copy with the production values
 above, and review the diff (it also includes MFA/SMS/storage settings) before `--yes`.
+
+## Google / GitHub sign-in
+
+The auth modal offers "Continue with Google" and "Continue with GitHub". No
+OTP is involved -- the provider has already verified the email. The flow is
+`loginWithOAuth` in `src/lib/supabase.ts`:
+
+1. While still anonymous, it mints a room-claim token (`create_room_claim`,
+   migration 0007) and parks it in `localStorage` with the room to make
+   private, if the Private switch opened the modal.
+2. `signInWithOAuth` sends the browser to the provider, which returns to the
+   same page (`redirectTo` = current URL).
+3. On reload, an `onAuthStateChange` listener sees the real session and
+   redeems the token (`claim_anonymous_rooms`), moving the visitor's anonymous
+   rooms to the account -- for a new or existing provider account alike.
+
+Supabase links a provider identity to an existing email/password user with the
+same verified email automatically.
+
+**Provider apps** (callback URL for both is `<SUPABASE_URL>/auth/v1/callback`,
+i.e. `https://xbfkwyvgqskjhgwaahty.supabase.co/auth/v1/callback` hosted,
+`http://127.0.0.1:54321/auth/v1/callback` locally):
+
+- **Google**: Google Cloud Console → APIs & Services → Credentials → OAuth
+  client ID (Web application). Add the callback URL under Authorized redirect
+  URIs and `https://codeshare.in` under Authorized JavaScript origins.
+- **GitHub**: Settings → Developer settings → OAuth Apps → New OAuth App.
+  Homepage `https://codeshare.in`, Authorization callback URL = callback URL.
+
+**Hosted**: Authentication → Sign In / Providers → enable Google and GitHub,
+paste client id + secret. The existing redirect allow-list
+(`https://codeshare.in/**`, …) already covers the return URL.
+
+**Local**: put the credentials in `supabase/.env` (gitignored):
+
+```
+SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID=...
+SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET=...
+SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID=...
+SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET=...
+```
+
+Both providers are `enabled = true` in `config.toml`, so `supabase/.env` must
+exist before `supabase start` (restart with `supabase stop && supabase start`
+after changing it). The apps: GitHub OAuth app "CodeShare" (one app, both
+callback URLs registered) and Google Cloud project `codeshare-516210`
+(OAuth client "CodeShare Web", both callback URLs registered). The Google app
+starts in Testing mode -- publish it (Audience → Publish app) before public use.
+
+`redirectTo` drops the page's `#fragment`: Supabase appends `#access_token=…`,
+so a stray `#` would produce `##access_token=…` and the login would be lost.

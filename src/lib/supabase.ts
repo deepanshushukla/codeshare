@@ -63,6 +63,7 @@ export async function loginWithPassword(
   password: string,
   options: { makePrivateRoomId?: string } = {},
 ): Promise<{ error: Error | null; claimedRoomIds: string[] }> {
+  clearPendingClaim();
   let claimToken: string | null = null;
   if (await isAnonymousSession()) {
     const { data, error } = await supabase.rpc('create_room_claim');
@@ -72,14 +73,17 @@ export async function loginWithPassword(
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !claimToken) return { error, claimedRoomIds: [] };
+  return { error: null, claimedRoomIds: await redeemRoomClaim(claimToken, options.makePrivateRoomId) };
+}
 
+async function redeemRoomClaim(claimToken: string, makePrivateRoomId?: string): Promise<string[]> {
   const { data, error: claimError } = await supabase.rpc('claim_anonymous_rooms', {
     p_token: claimToken,
-    p_make_private: options.makePrivateRoomId ?? null,
+    p_make_private: makePrivateRoomId ?? null,
   });
   if (claimError) {
     console.error('codeshare: moving your rooms to this account failed', claimError);
-    return { error: null, claimedRoomIds: [] };
+    return [];
   }
   const claimedRoomIds = ((data as string[] | null) ?? []).map(String);
   if (claimedRoomIds.length > 0) {
@@ -87,8 +91,93 @@ export async function loginWithPassword(
       new CustomEvent<RoomsClaimedDetail>(ROOMS_CLAIMED_EVENT, { detail: { roomIds: claimedRoomIds } }),
     );
   }
-  return { error: null, claimedRoomIds };
+  return claimedRoomIds;
 }
+
+export type OAuthProvider = 'google' | 'github';
+
+// Google/GitHub sign-in leaves the page (provider consent screen) and comes
+// back via a full reload, so the room handover that loginWithPassword does in
+// one go is split across the redirect: the claim token is minted while still
+// anonymous and parked in localStorage, then redeemed once the OAuth session
+// lands (resumePendingRoomClaim below). No OTP is involved -- the provider has
+// already verified the email. This works whether the provider account is new
+// (Supabase creates the user) or already exists.
+const PENDING_CLAIM_KEY = 'codeshare:pending-room-claim';
+const CLAIM_TTL_MS = 60 * 60 * 1000; // matches room_claims' one-hour expiry
+type PendingClaim = { token: string; makePrivateRoomId?: string; createdAt: number };
+
+function readPendingClaim(): PendingClaim | null {
+  try {
+    const raw = window.localStorage.getItem(PENDING_CLAIM_KEY);
+    if (!raw) return null;
+    const pending = JSON.parse(raw) as PendingClaim;
+    if (typeof pending.token !== 'string' || Date.now() - pending.createdAt > CLAIM_TTL_MS) {
+      clearPendingClaim();
+      return null;
+    }
+    return pending;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingClaim(): void {
+  try {
+    window.localStorage.removeItem(PENDING_CLAIM_KEY);
+  } catch {
+    // storage unavailable: nothing to clear
+  }
+}
+
+export async function loginWithOAuth(
+  provider: OAuthProvider,
+  options: { makePrivateRoomId?: string } = {},
+): Promise<{ error: Error | null }> {
+  clearPendingClaim();
+  if (await isAnonymousSession()) {
+    const { data, error } = await supabase.rpc('create_room_claim');
+    if (error) console.error('codeshare: could not prepare room handover', error);
+    else if (data) {
+      const pending: PendingClaim = {
+        token: String(data),
+        makePrivateRoomId: options.makePrivateRoomId,
+        createdAt: Date.now(),
+      };
+      try {
+        window.localStorage.setItem(PENDING_CLAIM_KEY, JSON.stringify(pending));
+      } catch {
+        // storage unavailable: the login still works, the rooms just stay behind
+      }
+    }
+  }
+  // Return to this page minus any #fragment: Supabase appends
+  // `#access_token=…` to redirectTo, so a stray `#` (e.g. `/#`) would yield
+  // `/##access_token=…`, which supabase-js can't parse and the login is lost.
+  const { origin, pathname, search } = window.location;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${origin}${pathname}${search}` },
+  });
+  if (error) clearPendingClaim();
+  return { error };
+}
+
+// Runs once per page load: when a real (non-anonymous) session shows up and a
+// claim from an OAuth redirect is waiting, redeem it. Deferred with
+// setTimeout because supabase-js deadlocks if an auth callback awaits another
+// auth-bearing call directly.
+function resumePendingRoomClaim(): void {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    if (!session || session.user.is_anonymous) return;
+    const pending = readPendingClaim();
+    if (!pending) return;
+    clearPendingClaim();
+    setTimeout(() => void redeemRoomClaim(pending.token, pending.makePrivateRoomId), 0);
+  });
+}
+
+if (typeof window !== 'undefined') resumePendingRoomClaim();
 
 export async function requestPasswordReset(email: string): Promise<{ error: Error | null }> {
   const { error } = await supabase.auth.resetPasswordForEmail(email);

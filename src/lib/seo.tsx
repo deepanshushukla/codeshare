@@ -5,7 +5,7 @@ type PageSeoProps = {
   title: string;
   description: string;
   path: string;
-  jsonLd: object;
+  jsonLd?: object;
 };
 
 export default function PageSeo({ title, description, path, jsonLd }: PageSeoProps) {
@@ -25,7 +25,7 @@ export default function PageSeo({ title, description, path, jsonLd }: PageSeoPro
       {/* JSON-LD has no head-vs-body requirement for crawlers, so this skips
           React 19's head-hoisting tags and renders inline where it's cheap
           to keep next to the data that produced it. */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
     </>
   );
 }
