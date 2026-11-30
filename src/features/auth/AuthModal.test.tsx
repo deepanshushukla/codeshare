@@ -218,19 +218,26 @@ describe('AuthModal', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
-  test("while Google's button loads, its space is reserved and our fallback button does not flash in", async () => {
+  test("our Google button is on screen from the first frame; once Google's loads it is laid over it and takes the click", async () => {
     let finish: (() => void) | undefined;
     renderGoogleButton.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
     render(<AuthModal open onOpenChange={() => {}} />);
     await waitFor(() => expect(renderGoogleButton).toHaveBeenCalled());
-    const slot = renderGoogleButton.mock.calls[0][0];
+    const overlay = renderGoogleButton.mock.calls[0][0];
 
-    expect(slot).toHaveAttribute('data-state', 'loading');
-    expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument();
+    // Loading: our button is the real, clickable one; the overlay is inert.
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeVisible();
+    expect(overlay).toHaveAttribute('data-state', 'loading');
 
     await act(async () => finish!());
-    expect(slot).toHaveAttribute('data-state', 'ready');
+
+    // Ready: nothing visible changes, but our button steps back (no tab stop,
+    // hidden from assistive tech) so Google's button gets click and focus.
+    expect(overlay).toHaveAttribute('data-state', 'ready');
     expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument();
+    const face = screen.getByText('Continue with Google').closest('button')!;
+    expect(face).toHaveAttribute('tabindex', '-1');
+    expect(face).toBeVisible();
   });
 
   test('an OAuth start failure is shown in the modal', async () => {
