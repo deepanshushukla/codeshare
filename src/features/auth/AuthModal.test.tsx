@@ -1,17 +1,32 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AuthModal from './AuthModal';
 import {
-  signUpWithEmail, verifySignupOtp, loginWithPassword, loginWithOAuth,
+  signUpWithEmail, verifySignupOtp, loginWithPassword, loginWithOAuth, loginWithGoogleIdToken,
   requestPasswordReset, verifyPasswordResetOtp, setNewPassword,
   resetSupabaseMock,
 } from '../../test/supabaseMock';
 
 vi.mock('../../lib/supabase', () => import('../../test/supabaseMock'));
 
+// Google's button script can't load in jsdom; by default it "fails", which is
+// exactly the fallback path (our own redirect button). Tests that need the
+// real button resolve it and capture the credential callback.
+type OnCredential = (idToken: string, rawNonce: string) => void;
+const renderGoogleButton = vi.fn(
+  async (_slot: HTMLElement, _options: unknown, _onCredential: OnCredential): Promise<void> => {
+    throw new Error('GIS unavailable in tests');
+  },
+);
+vi.mock('../../lib/googleIdentity', () => ({
+  renderGoogleButton: (...args: Parameters<typeof renderGoogleButton>) => renderGoogleButton(...args),
+}));
+
 beforeEach(() => {
   resetSupabaseMock();
+  renderGoogleButton.mockClear();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('AuthModal', () => {
@@ -160,6 +175,45 @@ describe('AuthModal', () => {
     render(<AuthModal open onOpenChange={() => {}} initialMode="signup" />);
     await userEvent.click(screen.getByRole('button', { name: /continue with google/i }));
     expect(loginWithOAuth).toHaveBeenLastCalledWith('google', { makePrivateRoomId: undefined });
+  });
+
+  test("Google's own button signs in from its ID token, hands the room over and closes -- no redirect", async () => {
+    let onCredential: OnCredential | undefined;
+    renderGoogleButton.mockImplementationOnce(async (slot, _options, callback) => {
+      onCredential = callback;
+      slot.append(Object.assign(document.createElement('div'), { textContent: 'Google button' }));
+    });
+    loginWithGoogleIdToken.mockResolvedValueOnce({ error: null, claimedRoomIds: ['room9'] });
+    const onSuccess = vi.fn();
+    const onOpenChange = vi.fn();
+    render(<AuthModal open onOpenChange={onOpenChange} onSuccess={onSuccess} makePrivateRoomId="room9" />);
+
+    // Once Google's button is in, our redirect fallback goes away.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument());
+    expect(screen.getByText('Google button')).toBeVisible();
+
+    await act(async () => onCredential!('id-token', 'raw-nonce'));
+
+    expect(loginWithGoogleIdToken).toHaveBeenCalledWith('id-token', 'raw-nonce', { makePrivateRoomId: 'room9' });
+    expect(onSuccess).toHaveBeenCalledWith('login', { claimedRoomIds: ['room9'] });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(loginWithOAuth).not.toHaveBeenCalled();
+  });
+
+  test('a rejected Google ID token is shown in the modal', async () => {
+    let onCredential: OnCredential | undefined;
+    renderGoogleButton.mockImplementationOnce(async (_slot, _options, callback) => {
+      onCredential = callback;
+    });
+    loginWithGoogleIdToken.mockResolvedValueOnce({ error: { message: 'Nonces mismatch' }, claimedRoomIds: [] });
+    const onOpenChange = vi.fn();
+    render(<AuthModal open onOpenChange={onOpenChange} />);
+    await waitFor(() => expect(onCredential).toBeDefined());
+
+    await act(async () => onCredential!('id-token', 'raw-nonce'));
+
+    expect(await screen.findByText(/nonces mismatch/i)).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
   test('an OAuth start failure is shown in the modal', async () => {

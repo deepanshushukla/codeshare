@@ -76,6 +76,27 @@ export async function loginWithPassword(
   return { error: null, claimedRoomIds: await redeemRoomClaim(claimToken, options.makePrivateRoomId) };
 }
 
+// "Sign in with Google" button (see googleIdentity.ts): Google gives the page
+// an ID token in a popup, so -- unlike the redirect flow -- the page never
+// reloads and the room handover runs in one go, exactly as for a password.
+export async function loginWithGoogleIdToken(
+  idToken: string,
+  rawNonce: string,
+  options: { makePrivateRoomId?: string } = {},
+): Promise<{ error: Error | null; claimedRoomIds: string[] }> {
+  clearPendingClaim();
+  let claimToken: string | null = null;
+  if (await isAnonymousSession()) {
+    const { data, error } = await supabase.rpc('create_room_claim');
+    if (error) console.error('codeshare: could not prepare room handover', error);
+    else claimToken = (data as string | null) ?? null;
+  }
+
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce: rawNonce });
+  if (error || !claimToken) return { error, claimedRoomIds: [] };
+  return { error: null, claimedRoomIds: await redeemRoomClaim(claimToken, options.makePrivateRoomId) };
+}
+
 async function redeemRoomClaim(claimToken: string, makePrivateRoomId?: string): Promise<string[]> {
   const { data, error: claimError } = await supabase.rpc('claim_anonymous_rooms', {
     p_token: claimToken,
