@@ -156,15 +156,17 @@ describe('AuthModal', () => {
     expect(screen.getByText(/127\.0\.0\.1:54324/)).toBeInTheDocument();
   });
 
-  test('opens on sign-in by default, with Google and GitHub alongside email', () => {
+  test('opens on sign-in by default, with Google and GitHub alongside email', async () => {
     render(<AuthModal open onOpenChange={() => {}} />);
     expect(screen.getByRole('heading', { name: /log in/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument();
+    // Our own Google button is only the fallback: it appears once Google's fails to load.
+    expect(await screen.findByRole('button', { name: /continue with google/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /continue with github/i })).toBeInTheDocument();
   });
 
   test('Google/GitHub start OAuth directly -- no password, no OTP step', async () => {
     const { unmount } = render(<AuthModal open onOpenChange={() => {}} initialMode="login" makePrivateRoomId="room9" />);
+    await screen.findByRole('button', { name: /continue with google/i });
     await userEvent.click(screen.getByRole('button', { name: /continue with github/i }));
     expect(loginWithOAuth).toHaveBeenCalledWith('github', { makePrivateRoomId: 'room9' });
     // The browser is leaving for the provider: no code step, buttons locked.
@@ -173,7 +175,7 @@ describe('AuthModal', () => {
     unmount();
 
     render(<AuthModal open onOpenChange={() => {}} initialMode="signup" />);
-    await userEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /continue with google/i }));
     expect(loginWithOAuth).toHaveBeenLastCalledWith('google', { makePrivateRoomId: undefined });
   });
 
@@ -216,10 +218,25 @@ describe('AuthModal', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
+  test("while Google's button loads, its space is reserved and our fallback button does not flash in", async () => {
+    let finish: (() => void) | undefined;
+    renderGoogleButton.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(<AuthModal open onOpenChange={() => {}} />);
+    await waitFor(() => expect(renderGoogleButton).toHaveBeenCalled());
+    const slot = renderGoogleButton.mock.calls[0][0];
+
+    expect(slot).toHaveAttribute('data-state', 'loading');
+    expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument();
+
+    await act(async () => finish!());
+    expect(slot).toHaveAttribute('data-state', 'ready');
+    expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument();
+  });
+
   test('an OAuth start failure is shown in the modal', async () => {
     loginWithOAuth.mockResolvedValueOnce({ error: { message: 'Unsupported provider: provider is not enabled' } });
     render(<AuthModal open onOpenChange={() => {}} />);
-    await userEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /continue with google/i }));
     expect(await screen.findByText(/provider is not enabled/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /continue with google/i })).toBeEnabled();
   });

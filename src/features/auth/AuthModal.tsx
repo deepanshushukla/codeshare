@@ -155,17 +155,20 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
   handleGoogleCredentialRef.current = handleGoogleCredential;
 
   // Google's official button, rendered into this slot once the GIS script
-  // loads. Until then -- or if it is blocked -- our own button starts the
-  // redirect flow instead, so Google sign-in never just disappears.
+  // loads. The slot keeps the button's height from the first frame and stays
+  // transparent until Google's iframe has painted, then fades in -- so opening
+  // the dialog doesn't jump. Only if the script fails (e.g. blocked) does our
+  // own button take its place, starting the redirect flow instead.
   // A callback ref (state), not useRef: the dialog content mounts after this
   // component's first effects, so the effect must re-run once the slot exists.
   const [googleSlot, setGoogleSlot] = useState<HTMLDivElement | null>(null);
-  const [googleButtonReady, setGoogleButtonReady] = useState(false);
+  const [googleButton, setGoogleButton] = useState<'loading' | 'ready' | 'failed'>('loading');
   const showOAuth = step === 'form' && mode !== 'forgot';
   useEffect(() => {
     const slot = googleSlot;
     if (!open || !showOAuth || !slot) return;
     let cancelled = false;
+    setGoogleButton((state) => (state === 'failed' ? state : 'loading'));
     const dark = document.documentElement.style.colorScheme !== 'light';
     renderGoogleButton(
       slot,
@@ -173,11 +176,11 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
       (idToken, rawNonce) => void handleGoogleCredentialRef.current(idToken, rawNonce),
     )
       .then(() => {
-        if (!cancelled) setGoogleButtonReady(true);
+        if (!cancelled) setGoogleButton('ready');
       })
       .catch((error: unknown) => {
         console.warn('codeshare: Google button unavailable, using redirect sign-in', error);
-        if (!cancelled) setGoogleButtonReady(false);
+        if (!cancelled) setGoogleButton('failed');
       });
     return () => {
       cancelled = true;
@@ -190,10 +193,11 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
         <div
           ref={setGoogleSlot}
           className={styles.googleSlot}
-          hidden={!googleButtonReady}
+          data-state={googleButton}
+          hidden={googleButton === 'failed'}
           aria-busy={submitting || undefined}
         />
-        {!googleButtonReady && (
+        {googleButton === 'failed' && (
           <button type="button" className={styles.oauthButton} onClick={() => void handleOAuth('google')} disabled={submitting}>
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z" />
