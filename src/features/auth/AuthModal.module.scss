@@ -204,10 +204,22 @@
 .googleSlot {
   display: flex;
   justify-content: center;
-  min-height: 40px;
+  // Google's large button is 40-44px tall; reserving it up front means the
+  // dialog never grows when the button arrives.
+  height: 44px;
+  align-items: center;
   // Google renders its button in an iframe; a dark color-scheme on the
   // parent paints that iframe's backdrop white, so keep the slot light.
   color-scheme: light;
+  border-radius: var(--radius-btn);
+  transition: opacity 160ms ease;
+
+  &[data-state='loading'] {
+    opacity: 0;
+    // a quiet placeholder where the button will appear
+    background: var(--bg2);
+    pointer-events: none;
+  }
 
   &[hidden] {
     display: none;
@@ -216,6 +228,10 @@
   &[aria-busy] {
     opacity: 0.6;
     pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 

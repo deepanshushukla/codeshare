@@ -102,4 +102,23 @@ export async function renderGoogleButton(
     shape: 'rectangular',
     logo_alignment: 'center',
   });
+  await iframePainted(parent);
+}
+
+// renderButton returns before Google's iframe has loaded its content (which
+// first paints a generic button, then the personalised "Continue as …" one).
+// Resolve once it has loaded -- capped, so a slow iframe never hides the
+// button for long -- letting the caller reveal it without a visible swap.
+function iframePainted(parent: HTMLElement, maxWaitMs = 1500): Promise<void> {
+  const iframe = parent.querySelector('iframe');
+  if (!iframe) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      // one extra frame for the iframe's first paint
+      requestAnimationFrame(() => resolve());
+    };
+    const timer = setTimeout(done, maxWaitMs);
+    iframe.addEventListener('load', done, { once: true });
+  });
 }
