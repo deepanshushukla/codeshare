@@ -154,11 +154,14 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
   const handleGoogleCredentialRef = useRef(handleGoogleCredential);
   handleGoogleCredentialRef.current = handleGoogleCredential;
 
-  // Google's official button, rendered into this slot once the GIS script
-  // loads. The slot keeps the button's height from the first frame and stays
-  // transparent until Google's iframe has painted, then fades in -- so opening
-  // the dialog doesn't jump. Only if the script fails (e.g. blocked) does our
-  // own button take its place, starting the redirect flow instead.
+  // Our own "Continue with Google" button is always what's on screen, styled
+  // like GitHub's. Google's official button, once its script loads, is laid
+  // over it nearly transparent, so the click reaches Google (popup on
+  // codeshare.in's origin -> ID token). Showing Google's button itself
+  // stuttered: on every open it first painted a generic button, then animated
+  // to "Continue as <name>" inside its own iframe, which we can't control.
+  // If the script never loads (e.g. blocked), our button underneath starts
+  // the redirect flow instead.
   // A callback ref (state), not useRef: the dialog content mounts after this
   // component's first effects, so the effect must re-run once the slot exists.
   const [googleSlot, setGoogleSlot] = useState<HTMLDivElement | null>(null);
@@ -169,10 +172,9 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
     if (!open || !showOAuth || !slot) return;
     let cancelled = false;
     setGoogleButton((state) => (state === 'failed' ? state : 'loading'));
-    const dark = document.documentElement.style.colorScheme !== 'light';
     renderGoogleButton(
       slot,
-      { theme: dark ? 'filled_black' : 'outline', width: Math.min(400, Math.max(200, Math.round(slot.parentElement?.clientWidth ?? 0) || 320)) },
+      { theme: 'outline', width: Math.min(400, Math.max(200, Math.round(slot.clientWidth) || 320)) },
       (idToken, rawNonce) => void handleGoogleCredentialRef.current(idToken, rawNonce),
     )
       .then(() => {
@@ -186,19 +188,22 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
       cancelled = true;
     };
   }, [open, showOAuth, googleSlot]);
+  const googleOverlayActive = googleButton === 'ready';
 
   const oauthButtons = (
     <>
       <div className={styles.oauth}>
-        <div
-          ref={setGoogleSlot}
-          className={styles.googleSlot}
-          data-state={googleButton}
-          hidden={googleButton === 'failed'}
-          aria-busy={submitting || undefined}
-        />
-        {googleButton === 'failed' && (
-          <button type="button" className={styles.oauthButton} onClick={() => void handleOAuth('google')} disabled={submitting}>
+        <div className={styles.googleWrap} data-busy={submitting || undefined}>
+          <button
+            type="button"
+            className={styles.oauthButton}
+            onClick={() => void handleOAuth('google')}
+            disabled={submitting}
+            // While Google's button sits on top it takes the clicks and the
+            // keyboard focus; this one is then only the visible face.
+            tabIndex={googleOverlayActive ? -1 : undefined}
+            aria-hidden={googleOverlayActive || undefined}
+          >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z" />
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.92l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z" />
@@ -207,7 +212,13 @@ export default function AuthModal({ open, onOpenChange, initialMode = 'login', o
           </svg>
             Continue with Google
           </button>
-        )}
+          <div
+            ref={setGoogleSlot}
+            className={styles.googleOverlay}
+            data-state={googleButton}
+            hidden={googleButton === 'failed'}
+          />
+        </div>
         <button type="button" className={styles.oauthButton} onClick={() => void handleOAuth('github')} disabled={submitting}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
             <path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57v-2.23c-3.34.73-4.03-1.42-4.03-1.42-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22v3.29c0 .31.21.69.82.57A12 12 0 0 0 12 .3" />

@@ -157,7 +157,7 @@ export default function ConsolePanel({ onRepl }: { onRepl: (code: string) => voi
       <textarea
         aria-label="Console input"
         className={styles.input}
-        placeholder="Type JS and press Enter to run it, Shift+Enter for a new line…"
+        placeholder="Run JavaScript here — Enter to run, Shift+Enter for a new line"
         rows={rows}
         value={input}
         onChange={(e) => setInput(e.target.value)}
