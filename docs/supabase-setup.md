@@ -242,5 +242,17 @@ callback URLs registered) and Google Cloud project `codeshare-516210`
 (OAuth client "CodeShare Web", both callback URLs registered). The Google app
 starts in Testing mode -- publish it (Audience → Publish app) before public use.
 
+**Google uses its own button, not the redirect.** The redirect flow sends
+Google back to `<project>.supabase.co`, so Google's prompt said "continue to
+xbfkwyvgqskjhgwaahty.supabase.co", which looked like phishing. The auth modal
+renders Google Identity Services' button (`src/lib/googleIdentity.ts`) on
+codeshare.in's own origin and passes the ID token to `signInWithIdToken`
+(`loginWithGoogleIdToken`), with a SHA-256 nonce. Rooms are handed over in one
+go, as for a password login. If the GIS script can't load, the modal falls
+back to the redirect button. The client ID's Authorized JavaScript origins must
+list every origin the app runs on (`https://codeshare.in`,
+`http://localhost:5173`, `http://localhost:5199`, `http://localhost`).
+GitHub still uses the redirect flow.
+
 `redirectTo` drops the page's `#fragment`: Supabase appends `#access_token=…`,
 so a stray `#` would produce `##access_token=…` and the login would be lost.

@@ -201,6 +201,24 @@
   gap: var(--space-2);
 }
 
+.googleSlot {
+  display: flex;
+  justify-content: center;
+  min-height: 40px;
+  // Google renders its button in an iframe; a dark color-scheme on the
+  // parent paints that iframe's backdrop white, so keep the slot light.
+  color-scheme: light;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[aria-busy] {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+}
+
 .oauthButton {
   all: unset;
   box-sizing: border-box;

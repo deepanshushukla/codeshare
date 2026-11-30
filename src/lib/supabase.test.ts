@@ -9,6 +9,7 @@ const resetPasswordForEmail = vi.fn().mockResolvedValue({ error: null });
 const updateUser = vi.fn().mockResolvedValue({ error: null });
 const signOut = vi.fn().mockResolvedValue({ error: null });
 const signInWithOAuth = vi.fn().mockResolvedValue({ error: null });
+const signInWithIdToken = vi.fn().mockResolvedValue({ error: null });
 const authListeners: ((event: string, session: unknown) => void)[] = [];
 const onAuthStateChange = vi.fn((callback: (event: string, session: unknown) => void) => {
   authListeners.push(callback);
@@ -18,7 +19,7 @@ const rpc = vi.fn().mockResolvedValue({ data: [{ exists_: true, is_private: true
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    auth: { signInAnonymously, getSession, signUp, verifyOtp, signInWithPassword, signInWithOAuth, onAuthStateChange, resetPasswordForEmail, updateUser, signOut },
+    auth: { signInAnonymously, getSession, signUp, verifyOtp, signInWithPassword, signInWithOAuth, signInWithIdToken, onAuthStateChange, resetPasswordForEmail, updateUser, signOut },
     rpc,
   }),
 }));
@@ -34,6 +35,7 @@ beforeEach(() => {
   signOut.mockClear();
   rpc.mockClear();
   signInWithOAuth.mockClear();
+  signInWithIdToken.mockClear();
   window.localStorage.clear();
 });
 
@@ -123,6 +125,33 @@ describe('auth wrappers', () => {
     const { loginWithPassword } = await import('./supabase');
 
     expect(await loginWithPassword('a@b.com', 'secret123')).toEqual({ error: null, claimedRoomIds: [] });
+  });
+
+  test('loginWithGoogleIdToken signs in with the ID token and nonce, and hands anonymous rooms over in one go', async () => {
+    getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'anon-1', is_anonymous: true } } } });
+    rpc
+      .mockResolvedValueOnce({ data: 'claim-token', error: null })
+      .mockResolvedValueOnce({ data: ['room1'], error: null });
+    const { loginWithGoogleIdToken } = await import('./supabase');
+
+    const result = await loginWithGoogleIdToken('id-token', 'raw-nonce', { makePrivateRoomId: 'room1' });
+
+    expect(signInWithIdToken).toHaveBeenCalledWith({ provider: 'google', token: 'id-token', nonce: 'raw-nonce' });
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(signInWithIdToken.mock.invocationCallOrder[0]);
+    expect(rpc).toHaveBeenLastCalledWith('claim_anonymous_rooms', { p_token: 'claim-token', p_make_private: 'room1' });
+    expect(result).toEqual({ error: null, claimedRoomIds: ['room1'] });
+  });
+
+  test('a rejected Google ID token is reported and nothing is handed over', async () => {
+    getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'anon-1', is_anonymous: true } } } });
+    rpc.mockResolvedValueOnce({ data: 'claim-token', error: null });
+    signInWithIdToken.mockResolvedValueOnce({ error: { message: 'Nonces mismatch' } });
+    const { loginWithGoogleIdToken } = await import('./supabase');
+
+    const result = await loginWithGoogleIdToken('id-token', 'raw-nonce');
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ error: { message: 'Nonces mismatch' }, claimedRoomIds: [] });
   });
 
   test('requestPasswordReset calls resetPasswordForEmail', async () => {
