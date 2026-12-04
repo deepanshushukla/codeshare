@@ -10,6 +10,8 @@ export type BreakSource = 'header' | 'menu' | 'reconnecting' | 'landing' | 'shar
 
 let open = false;
 let source: BreakSource = 'menu';
+// A score to beat, from a shared link (/s/14 -> /?play=1&beat=14).
+let challenge: number | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: boolean) {
@@ -18,10 +20,14 @@ function set(next: boolean) {
   for (const listener of listeners) listener();
 }
 
-export const openBreakMode = (from: BreakSource = 'menu') => {
-  if (!open) source = from;
+export const openBreakMode = (from: BreakSource = 'menu', beat: number | null = null) => {
+  if (!open) {
+    source = from;
+    challenge = beat;
+  }
   set(true);
 };
+export const breakChallenge = () => challenge;
 export const closeBreakMode = () => set(false);
 export const breakModeSource = () => source;
 

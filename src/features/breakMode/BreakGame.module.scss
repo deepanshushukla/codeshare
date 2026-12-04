@@ -102,6 +102,16 @@
   color: var(--acc-t) !important;
 }
 
+.challengeBig {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--acc);
+  color: var(--acc-ink);
+  font: 800 15px var(--font-display);
+  letter-spacing: -0.01em;
+  box-shadow: 0 0 24px -4px var(--glow);
+}
+
 .challenge {
   font: 500 12px var(--font-sans);
   color: var(--acc-t);
