@@ -1,18 +1,50 @@
-import { Share2 } from 'lucide-react';
-import { trackBreakShared, type ShareNetwork } from './breakAnalytics';
+import { Download, Share2 } from 'lucide-react';
+import { trackBreakShared } from './breakAnalytics';
 import styles from './ShareScore.module.scss';
 
-// Lets a player brag about their best. The link opens the home page with the
-// game already running (Landing reads `?play=1`), so whoever clicks it can
-// try to beat the score straight away.
-export const SHARE_URL = 'https://codeshare.in/?play=1';
+// Lets a player brag about their best. The link is a score page (api/s.ts):
+// in a feed it unfurls into a card showing the score (api/score-card.ts), and
+// whoever clicks it lands in the game with that score as the one to beat.
+const ORIGIN = 'https://codeshare.in';
+
+type Network = 'x' | 'linkedin' | 'facebook';
+
+export function shareUrl(best: number, globalBest: number): string {
+  return `${ORIGIN}/s/${best}${globalBest > 0 ? `?g=${globalBest}` : ''}`;
+}
+
+/** Same-origin path to the score card PNG (served by api/score-card.ts). */
+export function cardPath(best: number, globalBest: number): string {
+  return `/api/score-card?s=${best}${globalBest > 0 ? `&g=${globalBest}` : ''}`;
+}
+
+// Phones: hand the share sheet the card image itself, so it lands in
+// Instagram/WhatsApp/LinkedIn as a picture. Falls back to a plain link share
+// when the image can't be fetched (offline) or files aren't shareable.
+async function nativeShare(best: number, globalBest: number, text: string): Promise<void> {
+  const url = shareUrl(best, globalBest);
+  try {
+    const res = await fetch(cardPath(best, globalBest));
+    const type = res.headers.get('content-type') ?? '';
+    if (res.ok && type.startsWith('image/')) {
+      const file = new File([await res.blob()], `codeshare-score-${best}.png`, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'CodeShare break game', text: `${text} ${url}` });
+        return;
+      }
+    }
+  } catch (error) {
+    if ((error as Error)?.name === 'AbortError') return; // dismissed the sheet
+  }
+  await navigator.share({ title: 'CodeShare break game', text, url }).catch(() => {});
+}
 
 export function shareText(best: number, globalBest: number): string {
   const challenge = globalBest > best ? ` The global best is ${globalBest}.` : best > 0 ? ' That’s the global best!' : '';
   return `I shipped ${best} ${best === 1 ? 'line' : 'lines'} in CodeShare’s break game.${challenge} Can you beat it?`;
 }
 
-export function shareLinks(text: string, url: string = SHARE_URL): Record<Exclude<ShareNetwork, 'native'>, string> {
+export function shareLinks(text: string, url: string): Record<Network, string> {
   const u = encodeURIComponent(url);
   const t = encodeURIComponent(text);
   return {
@@ -24,7 +56,7 @@ export function shareLinks(text: string, url: string = SHARE_URL): Record<Exclud
   };
 }
 
-const ICONS: Record<Exclude<ShareNetwork, 'native'>, { label: string; path: string }> = {
+const ICONS: Record<Network, { label: string; path: string }> = {
   x: {
     label: 'Share on X (Twitter)',
     path: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
@@ -41,10 +73,10 @@ const ICONS: Record<Exclude<ShareNetwork, 'native'>, { label: string; path: stri
 
 export default function ShareScore({ best, globalBest }: { best: number; globalBest: number }) {
   const text = shareText(best, globalBest);
-  const links = shareLinks(text);
+  const links = shareLinks(text, shareUrl(best, globalBest));
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
-  const open = (network: Exclude<ShareNetwork, 'native'>) => {
+  const open = (network: Network) => {
     trackBreakShared(network);
     window.open(links[network], '_blank', 'noopener,noreferrer,width=600,height=640');
   };
@@ -52,7 +84,7 @@ export default function ShareScore({ best, globalBest }: { best: number; globalB
   return (
     <div className={styles.row}>
       <span className={styles.label}>Share your best</span>
-      {(Object.keys(ICONS) as Exclude<ShareNetwork, 'native'>[]).map((network) => (
+      {(Object.keys(ICONS) as Network[]).map((network) => (
         <button
           key={network}
           type="button"
@@ -74,14 +106,22 @@ export default function ShareScore({ best, globalBest }: { best: number; globalB
           title="More ways to share"
           onClick={() => {
             trackBreakShared('native');
-            navigator.share({ title: 'CodeShare break game', text, url: SHARE_URL }).catch(() => {
-              // dismissed the share sheet: nothing to do
-            });
+            void nativeShare(best, globalBest, text);
           }}
         >
           <Share2 size={15} aria-hidden="true" />
         </button>
       )}
+      <a
+        className={styles.button}
+        href={cardPath(best, globalBest)}
+        download={`codeshare-score-${best}.png`}
+        aria-label="Save score card image"
+        title="Save score card image"
+        onClick={() => trackBreakShared('image')}
+      >
+        <Download size={15} aria-hidden="true" />
+      </a>
     </div>
   );
 }

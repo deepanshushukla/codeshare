@@ -16,7 +16,7 @@ import {
   type GameState,
   type Phase,
 } from './flapGame';
-import { breakModeSource, closeBreakMode, useBreakModeOpen } from './breakModeStore';
+import { breakChallenge, breakModeSource, closeBreakMode, useBreakModeOpen } from './breakModeStore';
 import { trackBreakClosed, trackBreakOpened } from './breakAnalytics';
 import { fetchGlobalBest, readCachedGlobalBest, submitScore } from './globalBest';
 import ShareScore from './ShareScore';
@@ -165,6 +165,7 @@ function BreakGameContent() {
   const [newBest, setNewBest] = useState(false);
   const [globalBest, setGlobalBest] = useState(readCachedGlobalBest);
   const [newGlobal, setNewGlobal] = useState(false);
+  const [beat] = useState(breakChallenge);
   const globalBestRef = useRef(globalBest);
   const runsRef = useRef(0);
 
@@ -337,8 +338,17 @@ function BreakGameContent() {
 
         {phase === 'ready' && (
           <div className={styles.message}>
-            <p className={styles.lead}>Fly the cursor through the gaps.</p>
-            {globalBest > 0 && <p className={styles.challenge}>Can you beat the global best of {globalBest}?</p>}
+            {beat ? (
+              <>
+                <p className={styles.challengeBig}>Challenge: beat {beat}</p>
+                <p className={styles.lead}>Someone shipped {beat} {beat === 1 ? 'line' : 'lines'}. Fly through the gaps to top it.</p>
+              </>
+            ) : (
+              <>
+                <p className={styles.lead}>Fly the cursor through the gaps.</p>
+                {globalBest > 0 && <p className={styles.challenge}>Can you beat the global best of {globalBest}?</p>}
+              </>
+            )}
             <p className={styles.hint}>
               <kbd>Space</kbd> or tap to fly
             </p>
@@ -357,8 +367,15 @@ function BreakGameContent() {
                   ? `New personal best: ${score}!`
                   : `${score} shipped · best ${best}`}
             </p>
-            {!newGlobal && globalBest > score && (
-              <p className={styles.challenge}>{globalBest - score} short of the global best</p>
+            {beat && score > beat ? (
+              <p className={styles.challengeBig}>Challenge won! You beat {beat}</p>
+            ) : beat ? (
+              <p className={styles.challenge}>
+                {beat - score + 1} more to beat the challenge ({beat})
+              </p>
+            ) : (
+              !newGlobal &&
+              globalBest > score && <p className={styles.challenge}>{globalBest - score} short of the global best</p>
             )}
             <p className={styles.hint}>
               <kbd>Space</kbd> or tap to retry

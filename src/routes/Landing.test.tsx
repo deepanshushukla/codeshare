@@ -380,3 +380,13 @@ test('a shared score link (?play=1) opens the game and cleans the URL', () => {
   expect(screen.getByRole('dialog', { name: 'Take a break' })).toBeInTheDocument();
   expect(window.location.search).toBe('');
 });
+
+test('a challenge link (?play=1&beat=14) opens the game with the score to beat', async () => {
+  const { closeBreakMode } = await import('../features/breakMode/breakModeStore');
+  closeBreakMode(); // the store is module-level; an earlier test may have left it open
+  window.history.replaceState(null, '', '/?play=1&beat=14');
+  renderLanding();
+  expect(screen.getByText('Challenge: beat 14')).toBeInTheDocument();
+  expect(window.location.search).toBe('');
+  closeBreakMode();
+});

@@ -70,12 +70,15 @@ describe('header button + scoreboard', () => {
 
 describe('sharing', () => {
   test('after a run with a best score, share buttons open the right networks with the score', async () => {
-    const { shareLinks, shareText } = await import('./ShareScore');
+    const { shareLinks, shareText, shareUrl, cardPath } = await import('./ShareScore');
     const text = shareText(14, 31);
     expect(text).toBe('I shipped 14 lines in CodeShare’s break game. The global best is 31. Can you beat it?');
-    const links = shareLinks(text);
+    expect(shareUrl(14, 31)).toBe('https://codeshare.in/s/14?g=31');
+    expect(shareUrl(14, 0)).toBe('https://codeshare.in/s/14');
+    expect(cardPath(14, 31)).toBe('/api/score-card?s=14&g=31');
+    const links = shareLinks(text, shareUrl(14, 31));
     expect(links.x).toContain('twitter.com/intent/tweet?text=I%20shipped%2014');
-    expect(links.x).toContain(encodeURIComponent('https://codeshare.in/?play=1'));
+    expect(links.x).toContain(encodeURIComponent('https://codeshare.in/s/14?g=31'));
     expect(links.linkedin).toContain('linkedin.com/sharing/share-offsite/?url=');
     expect(links.facebook).toContain('facebook.com/sharer/sharer.php?u=');
     expect(shareText(40, 40)).toContain('That’s the global best!');
@@ -91,6 +94,7 @@ describe('sharing', () => {
     await user.click(screen.getByRole('button', { name: /share on x/i }));
     await user.click(screen.getByRole('button', { name: /share on facebook/i }));
     expect(open).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole('link', { name: /save score card image/i })).toHaveAttribute('href', '/api/score-card?s=3&g=10');
     open.mockRestore();
   });
 });
