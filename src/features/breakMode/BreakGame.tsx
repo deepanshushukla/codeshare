@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import * as Dialog from '@radix-ui/react-dialog';
 import { Globe, Trophy, X } from 'lucide-react';
 import {
-  GAP_H,
   PLAYER_SIZE,
   PLAYER_X,
   WALL_W,
@@ -67,10 +66,25 @@ function draw(ctx: CanvasRenderingContext2D, s: GameState, p: Palette) {
   for (let x = -offset; x < WORLD_W; x += 24) ctx.fillRect(x, 0, 1, WORLD_H);
 
   for (const w of s.walls) {
-    const gapTop = w.gapY - GAP_H / 2;
-    const gapBottom = w.gapY + GAP_H / 2;
+    const gapTop = w.gapY - w.gap / 2;
+    const gapBottom = w.gapY + w.gap / 2;
     drawStack(ctx, w.x, 0, gapTop, w.lines, p, 0);
     drawStack(ctx, w.x, gapBottom, WORLD_H - gapBottom, w.lines, p, 17);
+  }
+
+  // "Faster" flash when the difficulty steps up: fades out over ~1.2s.
+  if (s.phase === 'playing' && s.levelUpT !== null) {
+    const age = s.t - s.levelUpT;
+    if (age < 1.2) {
+      ctx.save();
+      ctx.globalAlpha = 1 - age / 1.2;
+      ctx.fillStyle = p.acc;
+      ctx.font = `700 15px ${p.font}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('faster ›', WORLD_W / 2, 34 - age * 10);
+      ctx.restore();
+    }
   }
 
   // The player: a "{}" block with a glow, tilted by vertical speed.
