@@ -44,7 +44,7 @@ export function trackBreakClosed(source: BreakSource, ms: number, runs: number, 
   });
 }
 
-export type ShareNetwork = 'x' | 'linkedin' | 'facebook' | 'native';
+export type ShareNetwork = 'x' | 'linkedin' | 'facebook' | 'native' | 'image';
 
 export function trackBreakShared(network: ShareNetwork): void {
   track('break_shared', { network });

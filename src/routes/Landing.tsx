@@ -133,8 +133,10 @@ export default function Landing() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('play') !== '1') return;
-    openBreakMode('shared');
+    const beat = Number(params.get('beat'));
+    openBreakMode('shared', Number.isInteger(beat) && beat > 0 && beat <= 2000 ? beat : null);
     params.delete('play');
+    params.delete('beat');
     const rest = params.toString();
     window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : ''));
   }, []);
