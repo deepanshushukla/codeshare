@@ -14,6 +14,9 @@ import { useAuthUser } from '../auth/useAuthUser';
 import { logout } from '../../lib/supabase';
 import PrivacyNudge, { markPrivacyNudgeSeen } from './PrivacyNudge';
 import { Toast } from './Toast';
+import BreakGame from '../breakMode/BreakGame';
+import BreakButton from '../breakMode/BreakButton';
+import { openBreakMode } from '../breakMode/breakModeStore';
 import { useToast } from './useToast';
 import { useBreakpoint } from './useBreakpoint';
 import { generateSessionId } from '../../lib/randomId';
@@ -178,6 +181,7 @@ export default function Header({
       <div className={styles.center}>{!isMobile && tabBar}</div>
 
       <div className={styles.actions}>
+        <BreakButton />
         <UsersMenu users={users} currentUserId={currentUserId} name={name} onNameChange={onNameChange} isWide={isWide} />
         <RunControls onRun={onRun} />
         <RoomMenu
@@ -187,6 +191,7 @@ export default function Header({
           onOpenTheme={() => setThemeDrawerOpen(true)}
           onExport={handleExport}
           onNewSession={openNewSession}
+          onTakeBreak={() => openBreakMode('menu')}
           accountLoading={authLoading}
           email={email}
           isAnonymous={isAnonymous}
@@ -195,6 +200,9 @@ export default function Header({
         />
       </div>
 
+      {/* Mounted here (both workspaces render Header) and opened through a
+          tiny store, so the Reconnecting banner can open it too. */}
+      <BreakGame />
       <ThemeDrawer open={themeDrawerOpen} onClose={() => setThemeDrawerOpen(false)} />
       <AuthModal
         open={authMode !== null}

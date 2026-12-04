@@ -715,6 +715,146 @@
 
 // --- Feature grid (handoff lines 124-140) -----------------------------------
 
+// --- Break mode section ---------------------------------------------------
+// Mirrors Private mode's card, visual on the left. The playfield is a pure-CSS
+// loop (walls slide, the {} block bobs); the real game opens in a dialog.
+
+.breakMode {
+  position: relative;
+  z-index: 1;
+  padding: clamp(32px, 4vw, 56px) 20px 0;
+}
+
+.breakModeInner {
+  background:
+    radial-gradient(circle at 15% 30%, var(--acc-soft), transparent 55%),
+    var(--bg2);
+}
+
+.breakVisual {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+}
+
+.breakCard {
+  width: min(100%, 360px);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-pane);
+  background: var(--bg);
+  box-shadow: 0 30px 80px -30px var(--glow);
+  overflow: hidden;
+  animation: lockFloat 5s ease-in-out infinite;
+  animation-play-state: var(--play);
+}
+
+.breakCardBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font: 700 13px var(--font-display);
+  color: var(--text);
+}
+
+.breakCardScore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--acc);
+  border-radius: var(--radius-pill);
+  color: var(--acc-t);
+  font: 600 11px var(--font-mono);
+}
+
+.breakField {
+  position: relative;
+  height: 260px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 24px),
+    var(--ed, var(--bg));
+}
+
+.breakWalls {
+  position: absolute;
+  inset: 0;
+  animation: breakScroll 4.5s linear infinite;
+  animation-play-state: var(--play);
+}
+
+.breakWall {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+
+  // Four walls 50% apart with gaps a/b/a/b: after a -100% scroll the last
+  // two sit exactly where the first two started, so the loop is seamless.
+  &:nth-child(1) { left: 25%; }
+  &:nth-child(2) { left: 75%; }
+  &:nth-child(3) { left: 125%; }
+  &:nth-child(4) { left: 175%; }
+
+  i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border: 1px solid var(--line2);
+    background:
+      repeating-linear-gradient(transparent 0 4px, color-mix(in oklch, var(--acc) 40%, transparent) 4px 8px, transparent 8px 11px)
+        8px 0 / 60% 100% no-repeat,
+      var(--bg3);
+  }
+
+  i:first-child {
+    top: 0;
+    height: var(--gap);
+  }
+
+  i:last-child {
+    bottom: 0;
+    height: calc(100% - var(--gap) - 34%);
+  }
+}
+
+@keyframes breakScroll {
+  to {
+    translate: -100% 0;
+  }
+}
+
+.breakPlayer {
+  position: absolute;
+  left: 10%;
+  top: 44%;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font: 700 12px var(--font-mono);
+  box-shadow: 0 0 16px var(--glow);
+  animation: breakBob 1.5s ease-in-out infinite;
+  animation-play-state: var(--play);
+}
+
+@keyframes breakBob {
+  0%,
+  100% {
+    translate: 0 -22px;
+    rotate: -12deg;
+  }
+  50% {
+    translate: 0 22px;
+    rotate: 14deg;
+  }
+}
+
 .features {
   position: relative;
   // Content sections sit above the fixed, z-index:0 .gridBackground layer

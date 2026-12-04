@@ -43,7 +43,7 @@ const ONE_SHOT_KEYFRAMES = ['rise', 'fade', 'mark', 'paneIn', 'drawerIn', 'toast
 // different mechanism. This test only forbids the one-shot-paused bug.
 const CONTINUOUS_KEYFRAMES = [
   'spin', 'unspin', 'breathe', 'bar', 'blink', 'ping', 'marquee', 'scanmove',
-  'nudgeBob', 'iconPulse', 'lockRing', 'lockFloat', 'shimmer',
+  'nudgeBob', 'iconPulse', 'lockRing', 'lockFloat', 'shimmer', 'breakScroll', 'breakBob',
 ];
 
 function collectModuleStylesheets(dir: string): string[] {
