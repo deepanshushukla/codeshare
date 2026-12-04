@@ -88,7 +88,7 @@ describe('sharing', () => {
     const user = userEvent.setup();
     const { default: ShareScore } = await import('./ShareScore');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    render(<ShareScore best={3} globalBest={10} />);
+    render(<ShareScore score={3} globalBest={10} />);
     await user.click(screen.getByRole('button', { name: /share on linkedin/i }));
     expect(open).toHaveBeenCalledWith(expect.stringContaining('linkedin.com'), '_blank', expect.any(String));
     await user.click(screen.getByRole('button', { name: /share on x/i }));
@@ -97,4 +97,17 @@ describe('sharing', () => {
     expect(screen.getByRole('link', { name: /save score card image/i })).toHaveAttribute('href', '/api/score-card?s=3&g=10');
     open.mockRestore();
   });
+});
+
+test('shares the run just played, not the all-time best', async () => {
+  const user = userEvent.setup();
+  const { default: ShareScore } = await import('./ShareScore');
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  render(<ShareScore score={12} globalBest={69} />);
+  expect(screen.getByText('Share this score')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: /share on x/i }));
+  expect(open.mock.calls[0][0]).toContain(encodeURIComponent('I shipped 12 lines'));
+  expect(open.mock.calls[0][0]).toContain(encodeURIComponent('https://codeshare.in/s/12?g=69'));
+  expect(screen.getByRole('link', { name: /save score card image/i })).toHaveAttribute('href', '/api/score-card?s=12&g=69');
+  open.mockRestore();
 });

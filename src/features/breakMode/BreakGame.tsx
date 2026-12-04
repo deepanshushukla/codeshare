@@ -400,8 +400,8 @@ function BreakGameContent() {
 
       {/* Same slot either way, so the dialog doesn't change height when a
           run ends. */}
-      {phase === 'over' && best > 0 ? (
-        <ShareScore best={best} globalBest={globalBest} />
+      {phase === 'over' && score > 0 ? (
+        <ShareScore score={score} globalBest={globalBest} />
       ) : (
         <p className={styles.footnote}>Your room stays open underneath. Press Esc to get back to it.</p>
       )}
