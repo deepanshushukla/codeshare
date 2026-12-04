@@ -11,6 +11,18 @@ import { parseScore } from './_lib/scoreCard.js';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// Link-preview crawlers. They get the Open Graph page with no meta refresh,
+// because Facebook's crawler *follows* a meta refresh and then scrapes the
+// destination (the home page), which replaced the score card with the generic
+// site card. Crawlers don't run scripts, so a script redirect stays as a
+// safety net for any real visitor misdetected as a crawler.
+const CRAWLER =
+  /facebookexternalhit|facebot|meta-externalagent|linkedinbot|twitterbot|slackbot|slack-imgproxy|whatsapp|telegrambot|discordbot|skypeuripreview|pinterest|redditbot|embedly|vkshare|applebot|googlebot|bingbot|iframely|mastodon|bluesky|bot\b|crawler|spider|preview/i;
+
+export function isCrawler(userAgent: string | null): boolean {
+  return !userAgent || CRAWLER.test(userAgent);
+}
+
 export function GET(request: Request): Response {
   const url = new URL(request.url);
   const score = parseScore(url.searchParams.get('score'));
@@ -20,6 +32,10 @@ export function GET(request: Request): Response {
   if (score === null) return Response.redirect(`${origin}/?play=1`, 302);
 
   const play = `${origin}/?play=1&beat=${score}`;
+  // People go straight to the challenge; only crawlers need the tags below.
+  if (!isCrawler(request.headers.get('user-agent'))) {
+    return new Response(null, { status: 302, headers: { Location: play, 'Cache-Control': 'no-store' } });
+  }
   const image = `${origin}/api/score-card?s=${score}${global ? `&g=${global}` : ''}`;
   const title = `I shipped ${score} ${score === 1 ? 'line' : 'lines'} on CodeShare. Can you beat me?`;
   const description = global && global > score
@@ -44,13 +60,14 @@ export function GET(request: Request): Response {
 <meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${esc(image)}">
 <meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0;url=${esc(play)}">
 </head><body>
 <script>location.replace(${JSON.stringify(play)})</script>
 <a href="${esc(play)}">Play the game</a>
 </body></html>`;
 
   return new Response(html, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, s-maxage=86400' },
+    // Varies by user agent (crawler page vs redirect), so the CDN must not
+    // hand one audience's response to the other.
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', Vary: 'User-Agent' },
   });
 }
