@@ -1,0 +1,223 @@
+// Same overlay + centred-content pattern as AuthModal (inset + auto margins,
+// not translate, so the scale-in keyframe can't fight the centring).
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: oklch(0 0 0 / 0.55);
+  animation: global(fade) 0.2s ease both;
+}
+
+.content {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 41;
+  box-sizing: border-box;
+  // The playfield is 3:4, so cap width by the available height too.
+  width: min(400px, calc(100vw - 2rem), calc((100dvh - 13rem) * 0.75 + 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-overlay);
+  animation: scaleIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  @media (max-width: 479px) {
+    gap: 10px;
+    padding: 12px;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font: 800 16px var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.stat {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-btn);
+  background: var(--bg2);
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font: 600 10px var(--font-sans);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font: 700 18px var(--font-mono);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.statScore {
+  color: var(--acc-t) !important;
+}
+
+.challenge {
+  font: 500 12px var(--font-sans);
+  color: var(--acc-t);
+}
+
+.close {
+  all: unset;
+  margin-left: auto;
+  box-sizing: border-box;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line2);
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--acc);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  border-radius: var(--radius-pane);
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  // Bottom third, clear of the player, who starts mid-height.
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 24px 24px 18%;
+  text-align: center;
+  pointer-events: none;
+  background: linear-gradient(transparent 45%, oklch(0 0 0 / 0.4));
+  animation: global(fade) 0.2s ease both;
+
+  p {
+    margin: 0;
+  }
+}
+
+.lead {
+  font: 600 14px var(--font-sans);
+  color: var(--text);
+}
+
+.hint {
+  font: 500 12px var(--font-mono);
+  color: var(--muted);
+
+  kbd {
+    padding: 2px 6px;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-badge);
+    background: var(--bg2);
+    font: inherit;
+    color: var(--text);
+  }
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--radius-btn);
+  background: color-mix(in oklch, var(--err) 14%, var(--bg));
+  border: 1px solid color-mix(in oklch, var(--err) 45%, transparent);
+  font: 600 13px var(--font-mono);
+  color: var(--err);
+
+  span {
+    font-weight: 500;
+    font-size: 11px;
+    opacity: 0.8;
+  }
+}
+
+.footnote {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  margin: 0;
+  font: 500 11px var(--font-sans);
+  color: var(--faint);
+  text-align: center;
+}

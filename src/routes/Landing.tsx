@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowRight, ChevronDown, Lock, Plus, RefreshCw, ShieldCheck, UserX } from 'lucide-react';
+import { ArrowRight, ChevronDown, Gamepad2, Globe, Lock, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { generateSessionId } from '../lib/randomId';
 import type { SessionType } from '../features/session/sessionType';
@@ -11,6 +11,9 @@ import { useAuthUser } from '../features/auth/useAuthUser';
 import AccountMenu from '../features/auth/AccountMenu';
 import AuthModal from '../features/auth/AuthModal';
 import OrbitVisual from './Landing/OrbitVisual';
+import BreakGame from '../features/breakMode/BreakGame';
+import { openBreakMode, useBreakModeOpen } from '../features/breakMode/breakModeStore';
+import { fetchGlobalBest, readCachedGlobalBest } from '../features/breakMode/globalBest';
 import PageSeo from '../lib/seo';
 import styles from './Landing.module.scss';
 
@@ -81,6 +84,12 @@ const FEATURES = [
     description: 'Switch a room to React mode for JSX, hooks and real component state — live preview, no setup, no build step.',
     tag: 'react',
   },
+  {
+    n: '10',
+    title: 'Take a break',
+    description: 'Stuck, waiting on a teammate, or offline? Play a quick game right in the room and chase the global best.',
+    tag: 'play',
+  },
 ];
 
 // The ticker is rendered as this list twice back-to-back so @keyframes
@@ -118,6 +127,26 @@ export default function Landing() {
   const [themeDrawerOpen, setThemeDrawerOpen] = useState(false);
   const navigate = useNavigate();
   const { start } = useRoomTransition();
+  const breakOpen = useBreakModeOpen();
+  const [globalBest, setGlobalBest] = useState(readCachedGlobalBest);
+  // A shared score link (codeshare.in/?play=1) lands here with the game open.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('play') !== '1') return;
+    openBreakMode('shared');
+    params.delete('play');
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : ''));
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchGlobalBest().then((n) => {
+      if (!cancelled && n !== null) setGlobalBest(n);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [breakOpen]);
 
   // Shared by every entry point into a room: the hero/footer CTAs (which
   // read the hero toggle's `sessionType` via `enterRoom()` below) and the
@@ -202,11 +231,15 @@ export default function Landing() {
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
         return;
       }
+      // Mid-game, N is just a key -- not "leave and make a room".
+      if (breakOpen) {
+        return;
+      }
       enterRoom();
     }
     window.addEventListener('keydown', handleKeydown);
     return () => window.removeEventListener('keydown', handleKeydown);
-  }, [newRoomId, navigate, roomHref, start]);
+  }, [newRoomId, navigate, roomHref, start, breakOpen]);
 
   return (
     <div className={styles.page}>
@@ -489,10 +522,86 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className={styles.breakMode} aria-labelledby="break-mode-title">
+        <div className={`${styles.privateModeInner} ${styles.breakModeInner}`}>
+          <div className={styles.breakVisual} aria-hidden="true">
+            <div className={styles.breakCard}>
+              <div className={styles.breakCardBar}>
+                <span>Take a break</span>
+                <span className={styles.breakCardScore}>
+                  <Globe size={11} />
+                  {globalBest > 0 ? globalBest : '—'}
+                </span>
+              </div>
+              <div className={styles.breakField}>
+                <span className={styles.breakWalls}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <span key={i} className={styles.breakWall} style={{ ['--gap' as string]: i % 2 ? '44%' : '26%' }}>
+                      <i />
+                      <i />
+                    </span>
+                  ))}
+                </span>
+                <span className={styles.breakPlayer}>{'{}'}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.privateModeCopy}>
+            <p className={styles.privateModeEyebrow}>
+              <span className={styles.privateModeBadge}>New</span>
+              Break mode
+            </p>
+            <h2 id="break-mode-title">
+              Take a break. <span className={styles.privateModeAccent}>Beat the global best.</span>
+            </h2>
+            <p className={styles.privateModeLead}>
+              A one-button game built into every room. Fly the cursor through stacks of code &mdash; your room stays
+              open underneath, and everyone else keeps coding.
+            </p>
+            <ul className={styles.privateModeList}>
+              <li>
+                <Trophy size={20} aria-hidden="true" />
+                <span>
+                  <strong>Compete with everyone.</strong> Your best score sits next to the best anyone on CodeShare
+                  has reached{globalBest > 0 ? <> &mdash; currently <strong>{globalBest}</strong></> : null}.
+                </span>
+              </li>
+              <li>
+                <WifiOff size={20} aria-hidden="true" />
+                <span>
+                  <strong>Works offline.</strong> Connection dropped? The &ldquo;Reconnecting&rdquo; banner offers a
+                  round while you wait.
+                </span>
+              </li>
+              <li>
+                <Gamepad2 size={20} aria-hidden="true" />
+                <span>
+                  <strong>Space, arrow or tap.</strong> Plays on desktop and phone alike.
+                </span>
+              </li>
+            </ul>
+            <div className={styles.privateModeActions}>
+              <button
+                type="button"
+                className={`${styles.ctaButton} ${styles.privateModeCta}`}
+                onClick={() => openBreakMode('landing')}
+              >
+                <Gamepad2 size={18} aria-hidden="true" />
+                Play now
+              </button>
+              <span className={styles.kbdHint}>Or find it in any room&rsquo;s header.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <BreakGame />
+
       <section className={styles.features}>
         <div className={styles.featuresHeader}>
           <h2>Let&rsquo;s code together</h2>
-          <span className={styles.featuresCount}>09 use cases</span>
+          <span className={styles.featuresCount}>10 use cases</span>
         </div>
         <div className={styles.featureGrid}>
           {FEATURES.map(({ n, title, description, tag }) => (

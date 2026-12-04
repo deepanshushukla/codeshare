@@ -11,6 +11,11 @@
   padding: 0 12px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
+
+  @media (max-width: 479px) {
+    gap: 6px;
+    padding: 0 8px;
+  }
 }
 
 .logo {
@@ -85,9 +90,10 @@
   }
 }
 
-// Phones keep icon + track; the track alone still says "switch".
+// Phones keep icon + track; the track alone still says "switch". (Below 480px
+// the header also carries the Break button, so the word has to go there.)
 .privacyLabel {
-  @media (max-width: 379px) {
+  @media (max-width: 479px) {
     display: none;
   }
 }
@@ -194,4 +200,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+
+  @media (max-width: 479px) {
+    gap: 6px;
+  }
 }

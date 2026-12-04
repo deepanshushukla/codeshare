@@ -360,3 +360,23 @@ describe('private mode highlight', () => {
     expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=1$/);
   });
 });
+
+test('highlights Break mode and opens the game from Play now, where N does not leave the page', async () => {
+  const user = userEvent.setup();
+  renderLanding();
+  expect(screen.getByRole('heading', { name: /take a break\. beat the global best/i })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Take a break', level: 3 })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /play now/i }));
+  expect(screen.getByRole('dialog', { name: 'Take a break' })).toBeInTheDocument();
+  await user.keyboard('n');
+  expect(screen.queryByText(/\/r\//)).not.toBeInTheDocument();
+  await user.keyboard('{Escape}');
+});
+
+test('a shared score link (?play=1) opens the game and cleans the URL', () => {
+  window.history.replaceState(null, '', '/?play=1');
+  renderLanding();
+  expect(screen.getByRole('dialog', { name: 'Take a break' })).toBeInTheDocument();
+  expect(window.location.search).toBe('');
+});

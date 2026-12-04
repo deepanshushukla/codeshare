@@ -1,0 +1,56 @@
+@use '../../styles/controls' as controls;
+
+.button {
+  @include controls.room-control;
+
+  position: relative;
+  flex: none;
+
+  // Not yet played: accent-tinted so it stands out from the ghost controls.
+  &[data-fresh] {
+    border-color: color-mix(in oklch, var(--acc) 55%, transparent);
+    background: var(--acc-soft);
+    color: var(--acc-t);
+  }
+
+  @media (max-width: 759px) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+// Played before: icon only, except on wide screens. Fresh: label from tablet up.
+.label {
+  white-space: nowrap;
+
+  .button:not([data-fresh]) & {
+    @media (max-width: 1279px) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 759px) {
+    display: none;
+  }
+}
+
+.dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.dotPing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--acc);
+  animation: global(ping) 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation-play-state: var(--play);
+}
