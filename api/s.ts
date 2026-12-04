@@ -1,4 +1,6 @@
-import { parseScore } from './_lib/scoreCard';
+// Deployed functions run as native ESM (package.json "type": "module"), which
+// needs the .js extension on relative imports -- without it they crash on load.
+import { parseScore } from './_lib/scoreCard.js';
 
 // GET /s/14?g=31 (rewritten to /api/s?score=14&g=31): the link people share.
 //

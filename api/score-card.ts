@@ -1,5 +1,5 @@
 import { ImageResponse } from '@vercel/og';
-import { parseScore, scoreCard } from './_lib/scoreCard';
+import { parseScore, scoreCard } from './_lib/scoreCard.js';
 
 // GET /api/score-card?s=14&g=31 -> 1200x630 PNG. Used as og:image by
 // /api/s (the share page) so a shared score shows up in the feed itself.

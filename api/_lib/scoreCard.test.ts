@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseScore } from './scoreCard';
-import { GET as sharePage } from '../s';
+import { GET as sharePage } from '../s.js';
 
 test('parseScore only accepts plausible scores', () => {
   expect(parseScore('14')).toBe(14);
