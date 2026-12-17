@@ -26,6 +26,7 @@ npm run build            # TypeScript check + Vite production build
 npm run preview          # Preview the production build locally
 npm test                 # Run the Vitest suite once
 npm run test:watch      # Vitest in watch mode
+npm run test:browser    # Playwright: run the snippet corpus in real Chrome inside the real sandbox
 
 npx supabase start      # Start local Postgres + Realtime + Auth (printed URL + anon key go in .env.local)
 npx supabase db reset   # Re-apply migrations from supabase/migrations/
@@ -83,9 +84,26 @@ npx supabase db reset   # Re-apply migrations from supabase/migrations/
   - `globals.scss` — CSS reset + theme setup (light/dark mode via CSS custom properties)
 
 ### Security & correctness
-- **Execution sandboxing**: Code runs only in iframe with `sandbox="allow-scripts"` (no `allow-same-origin`). Console output forwarded via postMessage, never eval in main thread.
+- **Execution sandboxing**: Code runs only in an iframe with `sandbox={SANDBOX_PERMISSIONS}` (`allow-scripts allow-modals allow-forms`, defined once in `src/lib/sandbox.ts`; never `allow-same-origin`). Console output forwarded via postMessage, never eval in main thread.
 - **Identity scoping**: Auth user ID (not hand-rolled sessionStorage) drives per-session identity and RLS policies.
 - **Presence cleanup**: Supabase Presence automatically fires leave events on client disconnect, no manual handler needed.
 - **Debounced writes**: Local edits are debounced before upserting to Postgres; Broadcast carries immediate copies to connected clients.
 
 For full architecture details, see the design spec above.
+
+## Sandbox changes must be proven in a real browser
+
+jsdom does not run `srcdoc` iframes or enforce `sandbox` flags, so unit tests
+cannot catch sandbox bugs (a blank row for `const f = obj.getName; f()`, a dead
+React `onSubmit` from a missing `allow-forms`, and `localStorage` throwing all
+shipped with a green Vitest suite). The guard is `src/test/snippetCorpus.ts`:
+
+- Each entry is an everyday snippet plus the exact Console output / Output
+  text a user should see. `e2e/sandbox.spec.ts` runs it in real Chrome inside
+  the real sandbox document; `src/lib/snippetCorpus.lint.test.ts` requires it
+  to produce no typo-checker squiggles.
+- Any change to `src/lib/sandbox.ts`, `OutputFrame.tsx`, `formatConsoleArg.ts`
+  or `jsLinter.ts` must keep `npm run test:browser` and `npm test` green.
+- For a "this doesn't work in the playground" report: add the snippet to the
+  corpus first, watch it fail, then fix. CI (`.github/workflows/ci.yml`) runs
+  both suites on every PR.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { buildReactSandboxDocument, buildSandboxDocument } from '../../lib/sandbox';
+import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../../lib/sandbox';
 
 type Props =
   | { sessionType?: 'web'; html: string; css: string; js: string; runToken: number; onWindowReady: (win: Window | null) => void }
@@ -7,7 +7,7 @@ type Props =
 
 // SECURITY: this is the single place user-authored JS runs. `srcDoc` is
 // parsed by the browser into a brand-new, separately-sandboxed document --
-// not evaluated by this app's JS -- and `sandbox="allow-scripts allow-modals"`
+// not evaluated by this app's JS -- and the SANDBOX_PERMISSIONS flags
 // (with no `allow-same-origin`) gives that document an opaque origin, so it
 // cannot reach this window's localStorage, cookies, or JS globals (e.g. the
 // Supabase client) even if the postMessage bridge in sandbox.ts has a bug.
@@ -15,6 +15,10 @@ type Props =
 // a code playground -- and only affects the tab of whoever clicked Run
 // themselves: `runToken` is local React state (see SessionWorkspace.tsx),
 // never broadcast, so one person's alert() can't block anyone else's Output.
+// `allow-forms` is required for a <form>'s submit event to fire at all:
+// without it the browser cancels submission *before* dispatching the event,
+// so React's onSubmit / addEventListener('submit') handlers never ran. The
+// bridge in sandbox.ts stops any un-prevented submit from navigating the frame.
 //
 // `runToken` is bumped by the Run button/Ctrl+Enter shortcut (see
 // RunControls.tsx / SessionWorkspace.tsx) and used as the iframe's React
@@ -100,7 +104,7 @@ export default function OutputFrame(props: Props) {
       key={runToken}
       title="Output"
       srcDoc={srcDoc}
-      sandbox="allow-scripts allow-modals"
+      sandbox={SANDBOX_PERMISSIONS}
       style={{ width: '100%', height: '100%', border: 0 }}
       onLoad={(e) => {
         frameWindowRef.current = e.currentTarget.contentWindow;

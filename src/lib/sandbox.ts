@@ -11,6 +11,16 @@
 // executed only because the browser parses and runs a <script> tag inside
 // this separately-sandboxed document, exactly as it would for any other
 // HTML page.
+// The iframe's sandbox flags, shared by OutputFrame.tsx and the real-browser
+// snippet tests (e2e/sandbox.spec.ts) so the tests always exercise exactly
+// what ships. Never add allow-same-origin: combined with allow-scripts it
+// lets user code reach this app's storage and Supabase session.
+//   allow-scripts -- run the user's code at all
+//   allow-modals  -- alert/confirm/prompt
+//   allow-forms   -- without it the browser cancels form submission before
+//                    the submit event fires, so onSubmit handlers never run
+export const SANDBOX_PERMISSIONS = 'allow-scripts allow-modals allow-forms';
+
 export type ConsoleEntry = { id: string; level: 'log' | 'warn' | 'error' | 'info' | 'result'; args: unknown[] };
 
 export type SandboxMessage =
@@ -111,6 +121,57 @@ const BRIDGE_SCRIPT = `
       original.apply(console, args);
     };
   }
+  // A fresh frame's \`window.name\` is "" -- so the classic detached-method
+  // snippet (\`const f = obj.getName; f()\`, where sloppy-mode \`this\` falls
+  // back to \`window\`) printed an empty, invisible Console row instead of
+  // the \`undefined\` every tutorial (and Node) shows. Nothing in a playground
+  // relies on the frame's name, so make it an ordinary unset global.
+  try {
+    Object.defineProperty(window, 'name', { value: undefined, writable: true, configurable: true });
+  } catch (err) {
+    // Leave the native property alone if this engine refuses the redefinition.
+  }
+  // Storage: without allow-same-origin (which must never be granted, see
+  // SANDBOX_PERMISSIONS) this frame has an opaque origin, and merely reading
+  // window.localStorage throws a SecurityError -- so every to-do list or
+  // theme toggle that persists state died on its first line. Swap in an
+  // in-memory Storage with the same API. It lasts until the next Run, and it
+  // can't touch the app's own storage, so the security model is unchanged.
+  function memoryStorage() {
+    var data = new Map();
+    var store = {
+      getItem: function (k) { k = String(k); return data.has(k) ? data.get(k) : null; },
+      setItem: function (k, v) { data.set(String(k), String(v)); },
+      removeItem: function (k) { data.delete(String(k)); },
+      clear: function () { data.clear(); },
+      key: function (i) { var keys = Array.from(data.keys()); return i < keys.length ? keys[i] : null; },
+    };
+    Object.defineProperty(store, 'length', { get: function () { return data.size; } });
+    return store;
+  }
+  ['localStorage', 'sessionStorage'].forEach(function (name) {
+    try {
+      window[name].getItem('__cs_probe');
+    } catch (err) {
+      try {
+        Object.defineProperty(window, name, { value: memoryStorage(), configurable: true, writable: true });
+      } catch (err2) {
+        // Leave the native (throwing) accessor if it can't be replaced.
+      }
+    }
+  });
+  // Forms: the iframe is sandboxed with allow-forms (see OutputFrame.tsx) so
+  // submit events fire at all. A submit the user's code doesn't
+  // preventDefault() would navigate this frame away -- wiping the Output and
+  // killing this bridge -- so it is stopped here, after the page's own
+  // handlers (React listens at its root, which bubbles before window), with
+  // a Console hint explaining what a real page would have done.
+  window.addEventListener('submit', function (event) {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    console.warn('Form submitted without event.preventDefault() -- on a real page this would reload it. ' +
+      'Call e.preventDefault() in your submit handler to handle the data in JavaScript.');
+  });
   console.log = wrap('log', console.log);
   console.warn = wrap('warn', console.warn);
   console.error = wrap('error', console.error);

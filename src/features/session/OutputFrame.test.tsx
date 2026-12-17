@@ -77,3 +77,13 @@ test('does not post html/css live-update messages for a react session', () => {
   rerender(<OutputFrame sessionType="react" appJsx="b" componentsJsx="" reactCss="" runToken={0} onWindowReady={() => {}} />);
   expect(postMessage).not.toHaveBeenCalled();
 });
+
+// Without 'allow-forms' the browser cancels a form submission before the
+// submit event is even dispatched, so onSubmit handlers in user code never ran.
+test('allows form submit events from user code', () => {
+  render(<OutputFrame html="" css="" js="" runToken={0} onWindowReady={() => {}} />);
+  const iframe = screen.getByTitle<HTMLIFrameElement>('Output');
+
+  expect(iframe.getAttribute('sandbox')).toContain('allow-forms');
+  expect(iframe.getAttribute('sandbox')).not.toContain('allow-same-origin');
+});

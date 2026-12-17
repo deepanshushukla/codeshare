@@ -12,6 +12,7 @@ export default defineConfig({
     // worktree nested there (e.g. .claude/worktrees/<name>/) has its own
     // full src/ tree, and without this it gets double-discovered and
     // double-run alongside the real one.
-    exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],
+    // e2e/ holds Playwright real-browser specs (npm run test:browser).
+    exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**', 'e2e/**'],
   },
 })

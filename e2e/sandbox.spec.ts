@@ -1,0 +1,112 @@
+// Runs every snippet in src/test/snippetCorpus.ts in a real browser, inside
+// the exact sandbox document (lib/sandbox.ts) and iframe flags
+// (SANDBOX_PERMISSIONS) the app ships, and checks what a user would see:
+// Console rows as ConsolePanel formats them, Output text, and runtime errors.
+//
+// jsdom can't do this -- it neither runs srcdoc iframes nor enforces sandbox
+// flags -- which is how a dead React onSubmit and a blank `getName()` row
+// both shipped with a fully green unit-test suite.
+import { expect, test, type Page } from '@playwright/test';
+import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../src/lib/sandbox';
+import { formatConsoleArg } from '../src/lib/formatConsoleArg';
+import { JS_SNIPPETS, REACT_SNIPPETS, type Snippet } from '../src/test/snippetCorpus';
+
+type Relayed = { type: 'console'; level: string; args: unknown[] } | { type: 'runtime-error'; message: string };
+
+async function mountSandbox(page: Page, doc: string, snippet: Snippet) {
+  page.on('dialog', (dialog) => {
+    if (dialog.type() === 'prompt') return dialog.accept(snippet.promptAnswer ?? '');
+    if (dialog.type() === 'confirm') return dialog.accept();
+    return dialog.dismiss();
+  });
+  // A real http origin, like the app: Chrome aborts on a sandboxed srcdoc
+  // iframe inside an about:blank page (page.setContent).
+  await page.route('http://codeshare.test/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"></body>' }),
+  );
+  await page.goto('http://codeshare.test/');
+  await page.evaluate(
+    ({ doc, permissions }) => {
+      const w = window as unknown as { __relayed: unknown[] };
+      w.__relayed = [];
+      window.addEventListener('message', (event) => w.__relayed.push(event.data));
+      const frame = document.createElement('iframe');
+      frame.id = 'output';
+      frame.setAttribute('sandbox', permissions);
+      frame.style.cssText = 'width:800px;height:600px;border:0';
+      frame.srcdoc = doc;
+      // Resolve once the document (incl. React/Babel from the CDN) has loaded
+      // and the user's code has run, so "no output" means none, not "not yet".
+      const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+      document.body.append(frame);
+      return loaded;
+    },
+    { doc, permissions: SANDBOX_PERMISSIONS },
+  );
+  return page.frameLocator('#output');
+}
+
+async function relayed(page: Page) {
+  const messages = (await page.evaluate(() => (window as unknown as { __relayed: Relayed[] }).__relayed)).filter(
+    (m) => m && (m.type === 'console' || m.type === 'runtime-error'),
+  );
+  const rows = (level: string) =>
+    messages
+      .filter((m): m is Extract<Relayed, { type: 'console' }> => m.type === 'console' && m.level === level)
+      .map((m) => m.args.map(formatConsoleArg).join(' '));
+  return {
+    logs: rows('log'),
+    warnings: rows('warn'),
+    errors: [
+      ...messages.filter((m) => m.type === 'runtime-error').map((m) => (m as { message: string }).message),
+      ...rows('error'),
+    ],
+  };
+}
+
+async function check(page: Page, doc: string, snippet: Snippet) {
+  const frame = await mountSandbox(page, doc, snippet);
+
+  for (const action of snippet.actions ?? []) {
+    if ('click' in action) await frame.locator(action.click).first().click();
+    else await frame.locator(action.fill).first().fill(action.value);
+  }
+
+  await expect.poll(async () => (await relayed(page)).logs, { timeout: 10_000 }).toEqual(snippet.logs);
+  for (const [selector, text] of Object.entries(snippet.text ?? {})) {
+    await expect(frame.locator(selector)).toHaveText(text);
+  }
+  // Let stragglers (timers, re-renders, late errors) arrive, then nothing
+  // beyond what the snippet expects may have shown up.
+  await page.waitForTimeout(300);
+  const result = await relayed(page);
+  expect(result.logs).toEqual(snippet.logs);
+
+  const expectedWarnings = snippet.warnings ?? [];
+  expect(result.warnings).toHaveLength(expectedWarnings.length);
+  expectedWarnings.forEach((w, i) => expect(result.warnings[i]).toContain(w));
+
+  const expectedErrors = snippet.errors ?? [];
+  for (const expected of expectedErrors) {
+    await expect
+      .poll(async () => (await relayed(page)).errors.some((e) => e.includes(expected)), {
+        message: `expected a runtime error containing "${expected}"`,
+      })
+      .toBe(true);
+  }
+  const unexpected = (await relayed(page)).errors.filter((e) => !expectedErrors.some((expected) => e.includes(expected)));
+  expect(unexpected, 'unexpected runtime errors').toEqual([]);
+}
+
+test.describe('JS sandbox', () => {
+  for (const snippet of JS_SNIPPETS) {
+    test(snippet.name, ({ page }) => check(page, buildSandboxDocument(snippet.html ?? '', '', snippet.js ?? ''), snippet));
+  }
+});
+
+test.describe('React sandbox', () => {
+  for (const snippet of REACT_SNIPPETS) {
+    test(snippet.name, ({ page }) =>
+      check(page, buildReactSandboxDocument(snippet.appJsx ?? '', snippet.componentsJsx ?? '', ''), snippet));
+  }
+});

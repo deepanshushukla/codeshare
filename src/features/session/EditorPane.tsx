@@ -8,6 +8,8 @@ import { tags as t } from '@lezer/highlight';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { javascript } from '@codemirror/lang-javascript';
+import { forceLinting, linter, lintGutter, type Diagnostic } from '@codemirror/lint';
+import { lintJs } from '../../lib/jsLinter';
 import styles from './EditorPane.module.scss';
 
 const LANGUAGE_EXTENSIONS = { html: html(), css: css(), javascript: javascript(), jsx: javascript({ jsx: true }) };
@@ -93,6 +95,10 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   fileName?: string;
+  // Names declared elsewhere that share this file's runtime scope (in React
+  // mode, the other JSX tab's top-level declarations), so using them isn't
+  // flagged as a typo.
+  lintGlobals?: string[];
 };
 
 // Tab like most code editors: with a bare cursor, insert one indent unit of
@@ -120,11 +126,41 @@ const insertIndentAtCursor: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
-export default function EditorPane({ title, language, value, onChange, fileName }: Props) {
+// Converts 1-based ESLint line/column positions into CodeMirror offsets,
+// clamped to the document so a stale result can never point past its end.
+function toOffset(view: EditorView, line: number, column: number): number {
+  const doc = view.state.doc;
+  const ln = doc.line(Math.min(Math.max(line, 1), doc.lines));
+  return Math.min(ln.from + Math.max(column - 1, 0), ln.to);
+}
+
+function jsLinterExtension(jsx: boolean, getGlobals: () => string[] | undefined) {
+  return [
+    lintGutter(),
+    linter(
+      async (view): Promise<Diagnostic[]> => {
+        const issues = await lintJs(view.state.doc.toString(), { jsx, extraGlobals: getGlobals() });
+        return issues.map((issue) => {
+          const from = toOffset(view, issue.line, issue.column);
+          let to = issue.endLine ? toOffset(view, issue.endLine, issue.endColumn ?? issue.column) : from;
+          // Parse errors are a single point; widen to one character so the
+          // squiggle is actually visible.
+          if (to <= from) to = Math.min(from + 1, view.state.doc.length);
+          return { from, to, severity: issue.severity, message: issue.message, source: 'eslint' };
+        });
+      },
+      { delay: 400 },
+    ),
+  ];
+}
+
+export default function EditorPane({ title, language, value, onChange, fileName, lintGlobals }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const lintGlobalsRef = useRef(lintGlobals);
+  lintGlobalsRef.current = lintGlobals;
   // True only for the duration of the dispatch in the sync effect below, i.e.
   // while this pane is being *told* to display a new `value` (a remote edit
   // arriving over Realtime, or the session's existing content on first load).
@@ -169,6 +205,9 @@ export default function EditorPane({ title, language, value, onChange, fileName 
             ]),
           ),
           LANGUAGE_EXTENSIONS[language],
+          language === 'javascript' || language === 'jsx'
+            ? jsLinterExtension(language === 'jsx', () => lintGlobalsRef.current)
+            : [],
           editorTheme,
           syntaxHighlighting(syntaxTheme),
           EditorView.updateListener.of((update) => {
@@ -202,6 +241,14 @@ export default function EditorPane({ title, language, value, onChange, fileName 
       }
     }
   }, [value]);
+
+  // The other tab's declarations changed (e.g. a component was added in
+  // Components.jsx): re-check this file, since only edits *here* would
+  // otherwise trigger a lint pass.
+  const lintGlobalsKey = lintGlobals?.join(',') ?? '';
+  useEffect(() => {
+    if (viewRef.current && (language === 'javascript' || language === 'jsx')) forceLinting(viewRef.current);
+  }, [lintGlobalsKey, language]);
 
   const meta = META[language];
 

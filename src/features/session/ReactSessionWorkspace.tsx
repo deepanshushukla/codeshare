@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { useSession, type ConnectionStatus } from './useSession';
 import { useSessionChannel } from './useSessionChannel';
@@ -6,6 +6,7 @@ import { REACT_TAB_KEYS, useReactTabsQueryParam, type ReactTabsState } from './u
 import { usePresence } from './usePresence';
 import { useBreakpoint } from './useBreakpoint';
 import EditorPane from './EditorPane';
+import { topLevelNames } from '../../lib/jsLinter';
 import OutputFrame from './OutputFrame';
 import OutputPane from './OutputPane';
 import ConsolePanel from './ConsolePanel';
@@ -84,6 +85,10 @@ export default function ReactSessionWorkspace({
     accessRevoked,
   } = useSession(sessionId, userId, isAnonymous, channel, channelStatus, 'react', privacyHint, nameHint);
   const { users, name, setName } = usePresence(userId, channel);
+  // The sandbox runs Components.jsx and App.jsx in one scope, so each tab's
+  // typo check must know what the other declares (see lib/jsLinter.ts).
+  const componentsNames = useMemo(() => topLevelNames(components_jsx), [components_jsx]);
+  const appNames = useMemo(() => topLevelNames(app_jsx), [app_jsx]);
   useEffect(() => {
     if (!loading) setChannelPrivate(isPrivate);
   }, [loading, isPrivate]);
@@ -173,6 +178,7 @@ export default function ReactSessionWorkspace({
               title="App"
               language="jsx"
               fileName="App.jsx"
+              lintGlobals={componentsNames}
               value={app_jsx}
               onChange={(v) => updateField('app_jsx', v)}
             />
@@ -182,6 +188,7 @@ export default function ReactSessionWorkspace({
               title="Components"
               language="jsx"
               fileName="Components.jsx"
+              lintGlobals={appNames}
               value={components_jsx}
               onChange={(v) => updateField('components_jsx', v)}
             />
@@ -206,6 +213,7 @@ export default function ReactSessionWorkspace({
                 title="App"
                 language="jsx"
                 fileName="App.jsx"
+                lintGlobals={componentsNames}
                 value={app_jsx}
                 onChange={(v) => updateField('app_jsx', v)}
               />
@@ -220,6 +228,7 @@ export default function ReactSessionWorkspace({
                 title="Components"
                 language="jsx"
                 fileName="Components.jsx"
+                lintGlobals={appNames}
                 value={components_jsx}
                 onChange={(v) => updateField('components_jsx', v)}
               />

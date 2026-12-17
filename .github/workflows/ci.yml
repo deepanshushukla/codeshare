@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (Vitest, includes corpus lint check)
+        run: npm test
+      - name: Typecheck + build
+        run: npm run build
+      - name: Compiled-CSS animation check
+        run: node scripts/verify-animations.mjs
+      - name: Install Chromium for sandbox tests
+        run: npx playwright install --with-deps chromium
+      - name: Real-browser sandbox tests (snippet corpus)
+        run: npm run test:browser
