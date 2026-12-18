@@ -11,6 +11,7 @@ import { useAuthUser } from '../features/auth/useAuthUser';
 import AccountMenu from '../features/auth/AccountMenu';
 import AuthModal from '../features/auth/AuthModal';
 import FeedbackDialog from '../features/feedback/FeedbackDialog';
+import SupportButton from '../features/support/SupportButton';
 import OrbitVisual from './Landing/OrbitVisual';
 import BreakGame from '../features/breakMode/BreakGame';
 import { openBreakMode, useBreakModeOpen } from '../features/breakMode/breakModeStore';
@@ -262,6 +263,8 @@ export default function Landing() {
             CodeShare
             <span className={styles.brandBracket}>{'}'}</span>
           </span>
+
+          <SupportButton variant="pill" />
 
           <button type="button" className={styles.feedbackButton} onClick={() => setFeedbackOpen(true)}>
             <MessageSquareText size={14} aria-hidden="true" />

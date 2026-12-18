@@ -1,0 +1,68 @@
+@use '../../styles/controls' as controls;
+
+// A warm accent on the heart so it reads as "support", without competing
+// with Run (the one filled button in the room header).
+.heart {
+  color: oklch(0.7 0.19 15);
+  fill: currentColor;
+  flex: none;
+}
+
+// Editor header: same control as Take a break. Icon only until wide screens.
+.room {
+  @include controls.room-control;
+
+  flex: none;
+  text-decoration: none;
+
+  .label {
+    white-space: nowrap;
+
+    @media (max-width: 1279px) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1279px) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+// Landing header: same pill as Feedback and the theme button. Icon only on
+// phones, where the header is already full.
+.pill {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 38px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-pill);
+  font: 600 13px var(--font-sans);
+  color: var(--muted);
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
+
+  &:hover {
+    border-color: oklch(0.7 0.19 15);
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+
+    .label {
+      display: none;
+    }
+  }
+}

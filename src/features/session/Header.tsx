@@ -11,6 +11,7 @@ import ThemeDrawer from '../theme/ThemeDrawer';
 import { useTheme } from '../theme/ThemeProvider';
 import AuthModal from '../auth/AuthModal';
 import FeedbackDialog from '../feedback/FeedbackDialog';
+import SupportButton from '../support/SupportButton';
 import { useAuthUser } from '../auth/useAuthUser';
 import { logout } from '../../lib/supabase';
 import PrivacyNudge, { markPrivacyNudgeSeen } from './PrivacyNudge';
@@ -183,6 +184,7 @@ export default function Header({
       <div className={styles.center}>{!isMobile && tabBar}</div>
 
       <div className={styles.actions}>
+        <SupportButton variant="room" />
         <BreakButton />
         <UsersMenu users={users} currentUserId={currentUserId} name={name} onNameChange={onNameChange} isWide={isWide} />
         <RunControls onRun={onRun} />
