@@ -10,6 +10,7 @@ import { exportRoom, type RoomExportContent } from './exportActions';
 import ThemeDrawer from '../theme/ThemeDrawer';
 import { useTheme } from '../theme/ThemeProvider';
 import AuthModal from '../auth/AuthModal';
+import FeedbackDialog from '../feedback/FeedbackDialog';
 import { useAuthUser } from '../auth/useAuthUser';
 import { logout } from '../../lib/supabase';
 import PrivacyNudge, { markPrivacyNudgeSeen } from './PrivacyNudge';
@@ -83,6 +84,7 @@ export default function Header({
   // Held here, not inside RoomMenu: menu content unmounts on select, and
   // would take a modal opened from it down with it.
   const [authMode, setAuthMode] = useState<'signup' | 'login' | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // An anonymous owner can't flip privacy yet (RLS refuses is_private for an
   // anonymous JWT), so the same switch opens signup instead -- converting the
@@ -192,6 +194,7 @@ export default function Header({
           onExport={handleExport}
           onNewSession={openNewSession}
           onTakeBreak={() => openBreakMode('menu')}
+          onFeedback={() => setFeedbackOpen(true)}
           accountLoading={authLoading}
           email={email}
           isAnonymous={isAnonymous}
@@ -204,6 +207,7 @@ export default function Header({
           tiny store, so the Reconnecting banner can open it too. */}
       <BreakGame />
       <ThemeDrawer open={themeDrawerOpen} onClose={() => setThemeDrawerOpen(false)} />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <AuthModal
         open={authMode !== null}
         onOpenChange={(open) => {

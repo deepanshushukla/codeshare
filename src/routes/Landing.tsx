@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowRight, ChevronDown, Gamepad2, Globe, Lock, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
+import { ArrowRight, ChevronDown, Gamepad2, Globe, Lock, MessageSquareText, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { generateSessionId } from '../lib/randomId';
 import type { SessionType } from '../features/session/sessionType';
@@ -10,6 +10,7 @@ import { useRoomTransition } from '../features/transition/RoomTransitionProvider
 import { useAuthUser } from '../features/auth/useAuthUser';
 import AccountMenu from '../features/auth/AccountMenu';
 import AuthModal from '../features/auth/AuthModal';
+import FeedbackDialog from '../features/feedback/FeedbackDialog';
 import OrbitVisual from './Landing/OrbitVisual';
 import BreakGame from '../features/breakMode/BreakGame';
 import { openBreakMode, useBreakModeOpen } from '../features/breakMode/breakModeStore';
@@ -125,6 +126,7 @@ export default function Landing() {
   const isPrivate = privacyOverride ?? false;
   const roomHref = buildRoomPath(newRoomId, sessionType, isPrivate);
   const [themeDrawerOpen, setThemeDrawerOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const navigate = useNavigate();
   const { start } = useRoomTransition();
   const breakOpen = useBreakModeOpen();
@@ -261,6 +263,11 @@ export default function Landing() {
             <span className={styles.brandBracket}>{'}'}</span>
           </span>
 
+          <button type="button" className={styles.feedbackButton} onClick={() => setFeedbackOpen(true)}>
+            <MessageSquareText size={14} aria-hidden="true" />
+            Feedback
+          </button>
+
           <ThemeButton variant="pill" onOpenDrawer={() => setThemeDrawerOpen(true)} />
 
           {/* Self-contained -- reads useAuthUser() itself, no props to wire. */}
@@ -292,6 +299,7 @@ export default function Landing() {
       </header>
 
       <ThemeDrawer open={themeDrawerOpen} onClose={() => setThemeDrawerOpen(false)} />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
       {/*
         Opened only by selecting "Private" while anonymous (see
@@ -638,6 +646,9 @@ export default function Landing() {
             <Link to="/react-playground">React Playground</Link>
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>
+            <button type="button" className={styles.footerLinkButton} onClick={() => setFeedbackOpen(true)}>
+              Feedback
+            </button>
           </span>
           <span>© 2026 CodeShare</span>
         </div>

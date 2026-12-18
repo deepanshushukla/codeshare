@@ -60,6 +60,24 @@ rendering the user list, without a cron job.
 `char_length(html) < 200000`) — this is the RLS-era replacement for the
 old Firebase rules' complete lack of shape/size validation.
 
+### Feedback (`0010_feedback.sql`)
+
+The feedback form (landing page header/footer, and **Send feedback** in a room's menu) stores messages in
+`public.feedback`. Clients have no table access; they go through two `security definer` functions:
+
+- `submit_feedback(kind, message, email, page_url, user_agent)` stores a row for `auth.uid()`, rate limited to
+  5 an hour / 20 a day per user, and returns its id.
+- `claim_feedback_notice(id)` returns that row once, only to its author, and stamps `notified_at`.
+
+After saving, the browser POSTs `{ id }` with its access token to `api/feedback.ts` (a Vercel function), which
+claims the row and emails it through Resend. Storage never depends on the email: read `public.feedback` in the
+dashboard's table editor. If the Resend call fails the row is still marked notified (no retry).
+
+Vercel env vars for the email (Production): `RESEND_API_KEY`, `FEEDBACK_TO` (comma-separated recipients),
+optional `FEEDBACK_FROM` (default `CodeShare Feedback <feedback@codeshare.in>`, which must be on a domain verified
+in Resend), and `SUPABASE_URL` / `SUPABASE_ANON_KEY` (falls back to the `VITE_` ones). Without
+`RESEND_API_KEY` the endpoint does nothing.
+
 ## Row Level Security
 
 RLS is **on** for both tables (Supabase default for new tables, don't

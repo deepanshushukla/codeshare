@@ -36,6 +36,11 @@ function Privacy() {
           This is kept only while you are online and is not stored.
         </li>
         <li>
+          <strong>Feedback you send.</strong> If you use the feedback form: your message, the email address you
+          choose to add (optional), the page you sent it from, and your browser's user agent. It is emailed to the
+          maintainer and used only to reply and improve CodeShare.
+        </li>
+        <li>
           <strong>Basic usage analytics.</strong> Anonymous, aggregated page-view statistics (Vercel Analytics),
           without cookies or cross-site tracking.
         </li>
@@ -44,7 +49,7 @@ function Privacy() {
       <h2>How it is used</h2>
       <p>
         Only to run CodeShare: saving and syncing rooms, letting you find your rooms again, keeping private rooms
-        private, and sending login emails you ask for. We do not sell your data, show ads, or share it with anyone
+        private, sending login emails you ask for, and reading feedback you send. We do not sell your data, show ads, or share it with anyone
         beyond the service providers below.
       </p>
 
