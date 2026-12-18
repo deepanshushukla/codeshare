@@ -126,9 +126,15 @@ describe('ConsolePanel', () => {
 
   test('still caps entries at 500 after the restyle', () => {
     render(<ConsolePanel onRepl={() => {}} />);
-    for (let i = 0; i < 520; i++) {
-      fireEvent(window, new MessageEvent('message', { data: { type: 'console', level: 'log', args: [String(i)] } }));
-    }
+    // One act() around the burst: React still runs the capped append for each
+    // of the 520 messages, but renders once. Rendering after every message
+    // (fireEvent's own act) re-drew up to 500 rows 520 times and timed out on
+    // slower CI runners.
+    act(() => {
+      for (let i = 0; i < 520; i++) {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'console', level: 'log', args: [String(i)] } }));
+      }
+    });
     expect(screen.queryByText('0')).not.toBeInTheDocument();
     expect(screen.getByText('519')).toBeInTheDocument();
   });
