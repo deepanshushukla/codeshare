@@ -66,3 +66,60 @@
     }
   }
 }
+
+// Channel picker (shown when more than one channel is configured). Same
+// surface as the room's hamburger menu.
+.menu {
+  @include controls.room-overlay-surface;
+
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(17rem, calc(100vw - 24px));
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.menuTitle {
+  padding: 4px 8px 0;
+  font: 700 13px var(--font-sans);
+  color: var(--text);
+}
+
+.menuNote {
+  margin: 0 0 6px;
+  padding: 0 8px;
+  font: 400 12px/1.4 var(--font-sans);
+  color: var(--muted);
+}
+
+.menuItem {
+  @include controls.room-overlay-item;
+
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--text);
+  text-decoration: none;
+
+  svg {
+    flex: none;
+    color: var(--muted);
+  }
+
+  &[data-highlighted] svg {
+    color: var(--acc-t);
+  }
+}
+
+.menuText {
+  display: flex;
+  flex-direction: column;
+  font: 600 13px var(--font-sans);
+}
+
+.menuHint {
+  font: 400 11px var(--font-sans);
+  color: var(--muted);
+}
