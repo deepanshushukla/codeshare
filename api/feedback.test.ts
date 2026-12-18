@@ -73,5 +73,22 @@ test('is a no-op when email is not configured', async () => {
 
 test('anonymous feedback is labelled as such in the email', () => {
   const { text } = buildEmail({ ...row, email: null });
-  expect(text).toContain('From: anonymous');
+  expect(text).toContain('From: Anonymous');
+});
+
+test('describes common browsers in plain words', async () => {
+  const { describeBrowser } = await import('./feedback.js');
+  expect(describeBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')).toBe('Chrome 131 on macOS');
+  expect(describeBrowser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')).toBe('Edge 131 on Windows');
+  expect(describeBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')).toBe('Safari 18 on iOS');
+  expect(describeBrowser(null)).toBe('Unknown');
+});
+
+test('links only codeshare.in pages, and offers Reply only for a valid email', () => {
+  const own = buildEmail(row).html;
+  expect(own).toContain('href="https://codeshare.in/code/abc"');
+  expect(own).toContain('mailto:me@example.com');
+  const forged = buildEmail({ ...row, page_url: 'https://evil.example/login', email: 'not an email' }).html;
+  expect(forged).not.toContain('href="https://evil.example');
+  expect(forged).not.toContain('mailto:');
 });
