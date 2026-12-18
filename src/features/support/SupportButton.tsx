@@ -2,18 +2,19 @@ import { Heart } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
 import styles from './SupportButton.module.scss';
 
-// "Support CodeShare": opens a Stripe Payment Link set to "customer chooses
-// what to pay" with a $1 minimum. Stripe hosts the whole checkout (cards,
-// wallets, receipts, the minimum), so the app needs no keys and no backend.
+// "Support CodeShare": opens a hosted pay-what-you-want page -- a Razorpay
+// Payment Page (or a Stripe Payment Link) with a minimum amount set there.
+// The provider hosts the whole checkout (cards, UPI, wallets, receipts, the
+// minimum), so the app needs no keys and no backend.
 //
 // The link is public config, not a secret: VITE_SUPPORT_URL in the Vercel
-// project env. Until it is set (or if it isn't a Stripe link) the button
-// doesn't render, so nothing half-wired ships.
-const STRIPE_LINK = /^https:\/\/(buy|donate)\.stripe\.com\/[A-Za-z0-9_]+/;
+// project env. Until it is set to one of the hosts below the button doesn't
+// render, so nothing half-wired ships and a typo can't send people elsewhere.
+const PAYMENT_PAGE = /^https:\/\/(rzp\.io|pages\.razorpay\.com|razorpay\.me|buy\.stripe\.com|donate\.stripe\.com)\/\S+$/;
 
 export function supportUrl(raw: string | undefined = import.meta.env.VITE_SUPPORT_URL): string | null {
   const url = raw?.trim();
-  return url && STRIPE_LINK.test(url) ? url : null;
+  return url && PAYMENT_PAGE.test(url) ? url : null;
 }
 
 type Props = {
@@ -30,8 +31,8 @@ export default function SupportButton({ variant }: Props) {
       target="_blank"
       rel="noopener noreferrer"
       className={variant === 'room' ? styles.room : styles.pill}
-      title="Support CodeShare — chip in from $1"
-      aria-label="Support CodeShare (opens Stripe checkout)"
+      title="Support CodeShare — chip in any amount"
+      aria-label="Support CodeShare (opens a payment page)"
       onClick={() => track('support_clicked', { from: variant === 'room' ? 'room' : 'landing' })}
     >
       <Heart size={variant === 'room' ? 16 : 14} aria-hidden="true" className={styles.heart} />
