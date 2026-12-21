@@ -80,7 +80,7 @@ function renderLanding() {
 test('the Create New Room link points at /code/<id>', () => {
   renderLanding();
   const link = screen.getAllByRole('link', { name: /^create new room$/i })[0];
-  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=0$/);
+  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?private=0$/);
 });
 
 test('renders the theme button and opens the theme drawer', () => {
@@ -92,7 +92,7 @@ test('renders the theme button and opens the theme drawer', () => {
 test('keeps the CTA a real link to the new room', () => {
   renderLanding();
   const link = screen.getAllByRole('link', { name: /^create new room$/i })[0];
-  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=0$/);
+  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?private=0$/);
 });
 
 test('a plain click starts the transition instead of navigating immediately', () => {
@@ -238,7 +238,7 @@ test('the bottom CTA is also a real link, and the footer shows the 2026 copyrigh
 test('defaults to creating a Web session: the room href has no ?type= query string', () => {
   renderLanding();
   const link = screen.getAllByRole('link', { name: /^create new room$/i })[0];
-  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=0$/);
+  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?private=0$/);
   expect(link.getAttribute('href')).not.toMatch(/type=/);
 });
 
@@ -252,7 +252,7 @@ test('selecting React before creating updates every "Create New Room" link to ?t
   // rather than tracking the toggle.
   const heroAndBottomLinks = screen.getAllByRole('link', { name: /^create new room$/i });
   for (const link of heroAndBottomLinks) {
-    expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?type=react&private=0$/);
+    expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?type=react&private=0$/);
   }
 });
 
@@ -261,7 +261,7 @@ test('switching back to Web after selecting React drops ?type= again', () => {
   fireEvent.click(screen.getByRole('button', { name: /^react$/i }));
   fireEvent.click(screen.getByRole('button', { name: /^web$/i }));
   const link = screen.getAllByRole('link', { name: /^create new room$/i })[0];
-  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=0$/);
+  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?private=0$/);
   expect(link.getAttribute('href')).not.toMatch(/type=/);
 });
 
@@ -357,7 +357,7 @@ describe('private mode highlight', () => {
     renderLanding();
     const section = screen.getByRole('region', { name: /private mode/i });
     const link = await within(section).findByRole('link', { name: /create a private room/i });
-    expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=1$/);
+    expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?private=1$/);
   });
 });
 

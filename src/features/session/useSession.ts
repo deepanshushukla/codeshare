@@ -1,9 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ROOMS_CLAIMED_EVENT, supabase, type RoomsClaimedDetail } from '../../lib/supabase';
 import { debounce } from '../../lib/debounce';
+import { createRoom, fetchRoom, saveRoomFields } from '../../lib/rooms';
 import { titleFromCode } from '../../lib/titleFromCode';
 import type { ChannelStatus, EditField, SessionChannel } from './useSessionChannel';
 import { isSessionType, type SessionType } from './sessionType';
+
+// The columns loadOrCreate reads from a sessions row.
+type SessionDbRow = {
+  session_type?: string;
+  html: string;
+  css: string;
+  js: string;
+  app_jsx?: string | null;
+  components_jsx?: string | null;
+  react_css?: string | null;
+  is_private?: boolean;
+  owner_id?: string | null;
+  name?: string | null;
+  title?: string | null;
+};
 
 export type { EditField };
 export type ConnectionStatus = ChannelStatus | 'write-failed' | 'auth-failed';
@@ -147,28 +163,29 @@ export function useSession(
     setContent(BLANK_CONTENT);
 
     async function loadOrCreate() {
-      const { data, error } = await supabase.from('sessions').select('*').eq('id', sessionId).maybeSingle();
+      const { data, error } = await fetchRoom(sessionId);
       if (!active) return;
       if (data) {
-        const resolvedType = isSessionType(data.session_type) ? data.session_type : 'web';
+        const row = data as unknown as SessionDbRow;
+        const resolvedType: SessionType = row.session_type && isSessionType(row.session_type) ? row.session_type : 'web';
         setSessionType(resolvedType);
         setContent({
-          html: data.html,
-          css: data.css,
-          js: data.js,
+          html: row.html,
+          css: row.css,
+          js: row.js,
           // `?? ''` is defensive, not a live fix: the migration defaults
           // these three to '' and NOT NULL. It guards rows written before
           // those columns existed (and any hand-written row) from putting a
           // null into a `string`-typed field, which CodeMirror would then
           // receive as a non-string doc.
-          app_jsx: data.app_jsx ?? '',
-          components_jsx: data.components_jsx ?? '',
-          react_css: data.react_css ?? '',
+          app_jsx: row.app_jsx ?? '',
+          components_jsx: row.components_jsx ?? '',
+          react_css: row.react_css ?? '',
         });
-        setIsPrivate(Boolean(data.is_private));
-        setOwnerId(data.owner_id ?? null);
-        customNameRef.current = (data.name ?? '').trim();
-        setTitle(customNameRef.current || (data.title ?? ''));
+        setIsPrivate(Boolean(row.is_private));
+        setOwnerId(row.owner_id ?? null);
+        customNameRef.current = (row.name ?? '').trim();
+        setTitle(customNameRef.current || (row.title ?? ''));
       } else if (!error) {
         // Only create a blank row when we positively know none exists. On a
         // transient read error, `data` is also falsy — don't treat that as
@@ -184,7 +201,7 @@ export function useSession(
         const newOwnerId = userId;
         const newTitle = titleFromCode(typeHint, starter);
         const newName = (nameHint ?? '').trim().slice(0, 80);
-        const { error: writeError } = await supabase.from('sessions').upsert({
+        const { error: writeError } = await createRoom({
           id: sessionId,
           session_type: typeHint,
           is_private: newIsPrivate,
@@ -255,11 +272,8 @@ export function useSession(
     const makePersister = (field: EditField) =>
       debounce((value: string) => {
         void (async () => {
-          const row: Record<string, unknown> = {
-            id: sessionIdRef.current,
-            [field]: value,
-            updated_at: new Date().toISOString(),
-          };
+          // updated_at is stamped by save_session itself.
+          const row: Record<string, string> = { [field]: value };
           // Only the fields titleFromCode actually reads (TITLE_SOURCE_TYPE)
           // recompute the title; css/react_css edits never touch it. Reads `contentRef.current`
           // (not the `content` closed over when this persister was created
@@ -273,7 +287,7 @@ export function useSession(
             nextTitle = titleFromCode(titleType, { ...contentRef.current, [field]: value });
             row.title = nextTitle;
           }
-          const { error } = await supabase.from('sessions').upsert(row);
+          const { error } = await saveRoomFields(sessionIdRef.current, row);
           if (error) {
             console.error(`codeshare: persisting ${field} failed`, error);
           } else if (nextTitle !== undefined && !customNameRef.current) {

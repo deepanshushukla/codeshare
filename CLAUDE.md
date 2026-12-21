@@ -86,6 +86,9 @@ npx supabase db reset   # Re-apply migrations from supabase/migrations/
 ### Security & correctness
 - **Execution sandboxing**: Code runs only in an iframe with `sandbox={SANDBOX_PERMISSIONS}` (`allow-scripts allow-modals allow-forms`, defined once in `src/lib/sandbox.ts`; never `allow-same-origin`). Console output forwarded via postMessage, never eval in main thread.
 - **Identity scoping**: Auth user ID (not hand-rolled sessionStorage) drives per-session identity and RLS policies.
+- **Room access by exact id**: the `sessions` table is owner-only; everyone else reads/writes a room through `get_session` / `save_session` (`src/lib/rooms.ts`), so public rooms can't be listed or bulk-edited. Don't add a broad select/update policy back. See `docs/supabase-setup.md` → Row Level Security.
+- **postMessage**: the console and Run shortcut accept messages only from an iframe on the page (`isFromOwnFrame`); the sandbox bridge accepts commands only from `parent`.
+- **Headers** (`vercel.json`): `X-Frame-Options: DENY`, nosniff, Referrer-Policy, Permissions-Policy. No page CSP on purpose: the `srcdoc` sandbox inherits it and needs inline scripts, `eval` and unpkg.
 - **Presence cleanup**: Supabase Presence automatically fires leave events on client disconnect, no manual handler needed.
 - **Debounced writes**: Local edits are debounced before upserting to Postgres; Broadcast carries immediate copies to connected clients.
 

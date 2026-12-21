@@ -30,7 +30,7 @@ test('renders the H1 and the Run CTA as a real link to a new room', () => {
   renderPage();
   expect(screen.getByRole('heading', { level: 1, name: /online javascript compiler/i })).toBeInTheDocument();
   const link = screen.getByRole('link', { name: /run javascript now/i });
-  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}$/);
+  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}$/);
 });
 
 test('clicking the CTA starts the room transition instead of navigating immediately', () => {

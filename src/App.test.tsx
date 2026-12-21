@@ -19,7 +19,7 @@ test('renders the Create New Room link at /', () => {
   // in Landing.test.tsx.
   const links = screen.getAllByRole('link', { name: /^create new room$/i });
   expect(links).toHaveLength(2);
-  expect(links[0].getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?private=0$/);
+  expect(links[0].getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?private=0$/);
 });
 
 test('renders the 404 page at an unknown route', () => {

@@ -2,7 +2,7 @@ import { describe, expect, test, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useSession } from './useSession';
 import { useSessionChannel } from './useSessionChannel';
-import { maybeSingle, mockConfig, resetSupabaseMock, soleChannel, update, upsert } from '../../test/supabaseMock';
+import { maybeSingle, mockConfig, resetSupabaseMock, rpc, soleChannel, update, upsert } from '../../test/supabaseMock';
 import type { SessionType } from './sessionType';
 
 vi.mock('../../lib/supabase', () => import('../../test/supabaseMock'));
@@ -271,9 +271,10 @@ describe('useSession', () => {
       expect.objectContaining({
         id: 'react-room-persist',
         app_jsx: 'const x = 1',
-        updated_at: expect.any(String),
       }),
     );
+    // updated_at is stamped server-side by save_session, never by the client.
+    expect(upsert.mock.calls.at(-1)?.[0]).not.toHaveProperty('updated_at');
   });
 
   test('surfaces write-failed when a React field write is rejected', async () => {
@@ -399,6 +400,24 @@ describe('useSession', () => {
     result.current.updateField('html', '<h1>Other</h1>');
     await waitFor(() => expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ title: 'Other' })));
     expect(result.current.title).toBe('My Name');
+  });
+
+  test('room reads and saves go through the exact-id functions, never the table', async () => {
+    mockConfig.sessionRow = { id: 'room-x', html: '', css: '', js: '' };
+    const { result } = renderSession('room-x', 'user-1');
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(rpc).toHaveBeenCalledWith('get_session', { p_id: 'room-x' });
+
+    vi.useFakeTimers();
+    try {
+      act(() => result.current.updateField('css', 'a{}'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(rpc).toHaveBeenCalledWith('save_session', { p_id: 'room-x', p_fields: { css: 'a{}' } });
   });
 
   test('setPrivacy updates (not upserts) is_private', async () => {

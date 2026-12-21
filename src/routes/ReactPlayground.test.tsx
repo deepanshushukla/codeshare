@@ -27,7 +27,7 @@ test('renders the H1 and the Open CTA as a real link to a new React room', () =>
   renderPage();
   expect(screen.getByRole('heading', { level: 1, name: /react playground/i })).toBeInTheDocument();
   const link = screen.getByRole('link', { name: /open react playground/i });
-  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{10}\?type=react$/);
+  expect(link.getAttribute('href')).toMatch(/^\/code\/[a-z0-9]{12}\?type=react$/);
 });
 
 test('clicking the CTA starts the room transition instead of navigating immediately', () => {

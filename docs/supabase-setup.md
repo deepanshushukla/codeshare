@@ -80,38 +80,35 @@ in Resend), and `SUPABASE_URL` / `SUPABASE_ANON_KEY` (falls back to the `VITE_` 
 
 ## Row Level Security
 
-RLS is **on** for both tables (Supabase default for new tables, don't
-disable it). Policies, since every visitor is an anonymous-auth user and
-there's no concept of a private room:
+RLS is **on** for every table; don't disable it. Every visitor is a real
+`authenticated` user (anonymous sign-in), so policies key off `auth.uid()`.
+Current model for rooms (`sessions`), after `0011_rooms_by_exact_id.sql`:
 
-```sql
-alter table sessions enable row level security;
-alter table session_users enable row level security;
+| Who | How | What |
+|---|---|---|
+| Owner | the table directly (`owner_id = auth.uid()`) | read/list own rooms (My Rooms), flip privacy |
+| Anyone with the link | `get_session(id)` | read one public room (or own private one) by **exact id** |
+| Anyone with the link | `save_session(id, fields)` | write code fields + title of that one room |
+| Anyone signed in | `insert` (policy from 0005) | create a room owned by self or nobody; private only for non-anonymous owners |
 
-create policy "anyone authenticated can read sessions"
-  on sessions for select using (auth.role() = 'authenticated');
+Why functions instead of table policies: RLS can't tell "open the room
+with this id" from "list every room", so a `using (not is_private ...)`
+select policy let anyone with the public anon key page through every
+public room's code and bulk-PATCH them. The functions require an exact id,
+and `save_session` rejects any field outside
+`html, css, js, app_jsx, components_jsx, react_css, title`.
 
-create policy "anyone authenticated can upsert sessions"
-  on sessions for insert with check (auth.role() = 'authenticated');
-
-create policy "anyone authenticated can update sessions"
-  on sessions for update using (auth.role() = 'authenticated');
-
-create policy "anyone authenticated can read session_users"
-  on session_users for select using (auth.role() = 'authenticated');
-
-create policy "users manage only their own presence row"
-  on session_users for insert with check (auth.uid() = user_id);
-
-create policy "users update only their own presence row"
-  on session_users for update using (auth.uid() = user_id);
-```
-
-Note `auth.role() = 'authenticated'` is true for anonymous-auth sessions
-too — Supabase anonymous users are real `authenticated` JWTs, just
-without an identity provider attached. This is the direct replacement for
-Firebase's `".read"/".write": "auth != null"`, done correctly this time
-(the old app had that rule but never actually signed anyone in).
+Other guards:
+- `sessions_prevent_ownership_hijack` trigger: only the owner may change
+  `owner_id`/`is_private`.
+- Realtime topics `session:<id>` / `session-private:<id>` are gated by
+  `can_use_session_channel()` (security definer, since the caller's own
+  RLS can no longer see other people's public rooms).
+- Room ids come from `crypto.getRandomValues` (12 chars base36, about 62
+  bits); they're the only thing keeping a public room unlisted.
+- On Supabase, new functions are granted to `anon` by default, so
+  migrations revoke `from public, anon`, not just `from public`.
+- `session_users` is reserved and unused (presence lives in Realtime).
 
 ## Auth
 

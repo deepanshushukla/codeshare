@@ -144,6 +144,10 @@ export const maybeSingle = vi.fn(async () => ({
   error: mockConfig.selectError,
 }));
 
+// Every room write lands here, so tests assert on one spy: a create
+// (`from('sessions').insert(row)`) passes the row, a save
+// (`rpc('save_session', { p_id, p_fields })`) passes `{ id, ...fields }`.
+// `upsertResult` steers both. (Named for the upserts these used to be.)
 export const upsert = vi.fn(async (_row: Record<string, unknown>) => mockConfig.upsertResult);
 
 export const update = vi.fn((_row: Record<string, unknown>) => ({
@@ -203,6 +207,7 @@ export const from = vi.fn((_table: string) => ({
       }),
     }),
   }),
+  insert: upsert,
   upsert,
   update,
 }));
@@ -225,10 +230,23 @@ export const removeChannel = vi.fn((target: MockRealtimeChannel) => {
   return target.unsubscribe();
 });
 
-export const rpc = vi.fn(async (_fn: string, _args: unknown) => ({
-  data: mockConfig.rpcData,
-  error: mockConfig.rpcError,
-}));
+export const rpc = vi.fn(async (fn: string, args: unknown): Promise<{ data: unknown; error: { message: string } | null }> => {
+  // Room access by exact id (migration 0011), backed by the same config the
+  // table-shaped mock above uses, so tests steer rooms one way.
+  if (fn === 'get_session') {
+    await maybeSingle();
+    return {
+      data: mockConfig.selectError ? null : mockConfig.sessionRow ? [mockConfig.sessionRow] : [],
+      error: mockConfig.selectError,
+    };
+  }
+  if (fn === 'save_session') {
+    const { p_id, p_fields } = args as { p_id: string; p_fields: Record<string, unknown> };
+    const { error } = await upsert({ id: p_id, ...p_fields });
+    return { data: error ? null : true, error };
+  }
+  return { data: mockConfig.rpcData, error: mockConfig.rpcError };
+});
 
 // Mirrors `fetchSessionAccess` in `src/lib/supabase.ts`: a thin parse of the
 // `session_visibility` RPC response, driven by the same `rpc`/`mockConfig`
