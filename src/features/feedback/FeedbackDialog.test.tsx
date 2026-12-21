@@ -70,3 +70,23 @@ describe('FeedbackDialog', () => {
     expect(url.searchParams.get('body')).toContain('Page: https://codeshare.in/code/abc');
   });
 });
+
+describe('FeedbackDialog in report mode', () => {
+  test('sends a tagged report with the room URL and no GitHub link', async () => {
+    rpc.mockResolvedValue({ data: '22222222-2222-2222-2222-222222222222', error: null });
+    window.history.pushState({}, '', '/code/suspicious1');
+    render(<FeedbackDialog open mode="report" onOpenChange={() => {}} />);
+
+    expect(screen.getByText('Report this room')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText(/open an issue on github/i)).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/what’s wrong/i), 'fake Google login');
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(await screen.findByText('Thank you!')).toBeInTheDocument();
+
+    const args = rpc.mock.calls[0][1] as Record<string, string>;
+    expect(args.p_kind).toBe('other');
+    expect(args.p_message).toMatch(/^\[Room report\] http:\/\/localhost(:\d+)?\/code\/suspicious1\n\nfake Google login$/);
+  });
+});

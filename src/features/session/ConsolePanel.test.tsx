@@ -3,13 +3,40 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ConsolePanel, { MAX_CONSOLE_ENTRIES } from './ConsolePanel';
 
+// The console only listens to the Output frame on its own page, so every
+// test message comes from a real <iframe>'s window, as in the app.
+let outputFrame: HTMLIFrameElement | null = null;
+function frameWindow(): Window {
+  if (!outputFrame || !outputFrame.isConnected) {
+    outputFrame = document.createElement('iframe');
+    document.body.appendChild(outputFrame);
+  }
+  return outputFrame.contentWindow!;
+}
+
+function fromFrame(data: unknown): MessageEvent {
+  return new MessageEvent('message', { data, source: frameWindow() });
+}
+
 function postConsoleMessage(text: string) {
-  window.dispatchEvent(
-    new MessageEvent('message', { data: { type: 'console', level: 'log', args: [text] } }),
-  );
+  window.dispatchEvent(fromFrame({ type: 'console', level: 'log', args: [text] }));
 }
 
 describe('ConsolePanel', () => {
+  test('ignores messages that do not come from an Output frame on this page', () => {
+    render(<ConsolePanel onRepl={vi.fn()} />);
+    act(() => {
+      // No source (e.g. the page itself), and a window that isn't one of our frames.
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'console', level: 'log', args: ['spoofed'] } }));
+      window.dispatchEvent(
+        new MessageEvent('message', { data: { type: 'console', level: 'log', args: ['spoofed'] }, source: window }),
+      );
+    });
+    expect(screen.queryByText('spoofed')).not.toBeInTheDocument();
+    act(() => postConsoleMessage('real'));
+    expect(screen.getByText('real')).toBeInTheDocument();
+  });
+
   test('renders messages relayed from the sandboxed iframe', () => {
     render(<ConsolePanel onRepl={vi.fn()} />);
     act(() => postConsoleMessage('hello from the sandbox'));
@@ -76,7 +103,7 @@ describe('ConsolePanel', () => {
   test('shows the empty-state copy when there are no entries, and clears entries on Clear', () => {
     render(<ConsolePanel onRepl={() => {}} />);
     expect(screen.getByText(/Press Run or Ctrl \+ Enter/)).toBeInTheDocument();
-    fireEvent(window, new MessageEvent('message', { data: { type: 'console', level: 'warn', args: ['careful'] } }));
+    fireEvent(window, fromFrame({ type: 'console', level: 'warn', args: ['careful'] }));
     expect(screen.getByText('careful')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /clear/i }));
     expect(screen.queryByText('careful')).not.toBeInTheDocument();
@@ -87,7 +114,7 @@ describe('ConsolePanel', () => {
   describe('argument serialization', () => {
     function postResult(args: unknown[]) {
       act(() =>
-        window.dispatchEvent(new MessageEvent('message', { data: { type: 'console', level: 'result', args } })),
+        window.dispatchEvent(fromFrame({ type: 'console', level: 'result', args })),
       );
     }
 
@@ -132,7 +159,7 @@ describe('ConsolePanel', () => {
     // slower CI runners.
     act(() => {
       for (let i = 0; i < 520; i++) {
-        window.dispatchEvent(new MessageEvent('message', { data: { type: 'console', level: 'log', args: [String(i)] } }));
+        window.dispatchEvent(fromFrame({ type: 'console', level: 'log', args: [String(i)] }));
       }
     });
     expect(screen.queryByText('0')).not.toBeInTheDocument();

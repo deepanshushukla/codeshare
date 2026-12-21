@@ -4,6 +4,7 @@ import type { ConsoleEntry, SandboxMessage } from '../../lib/sandbox';
 import { runShortcutLabel } from '../../lib/platform';
 import { formatConsoleArg } from '../../lib/formatConsoleArg';
 import styles from './ConsolePanel.module.scss';
+import { isFromOwnFrame } from '../../lib/frameMessages';
 
 let nextId = 0;
 
@@ -67,6 +68,9 @@ export default function ConsolePanel({ onRepl }: { onRepl: (code: string) => voi
 
   useEffect(() => {
     function handleMessage(event: MessageEvent<unknown>) {
+      // Only the Output frame on this page may write to the console; any
+      // other window (an opener, a frame someone injected) is ignored.
+      if (!isFromOwnFrame(event)) return;
       const data = event.data as SandboxMessage | null | undefined;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'console') {

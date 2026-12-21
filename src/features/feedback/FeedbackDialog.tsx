@@ -12,7 +12,12 @@ import styles from './FeedbackDialog.module.scss';
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // 'report': "Report this room" (phishing, malware, abuse) from a room's
+  // menu. Same pipeline -- stored and emailed -- tagged so it stands out.
+  mode?: 'feedback' | 'report';
 };
+
+export const REPORT_PREFIX = '[Room report]';
 
 const KINDS: Array<{ value: FeedbackKind; label: string }> = [
   { value: 'bug', label: 'Bug' },
@@ -31,7 +36,8 @@ const PLACEHOLDER: Record<FeedbackKind, string> = {
  * src/lib/feedback.ts). A GitHub link is offered too, for people who'd rather
  * track it in public.
  */
-export default function FeedbackDialog({ open, onOpenChange }: Props) {
+export default function FeedbackDialog({ open, onOpenChange, mode = 'feedback' }: Props) {
+  const isReport = mode === 'report';
   const fieldId = useId();
   const [kind, setKind] = useState<FeedbackKind>('idea');
   const [message, setMessage] = useState('');
@@ -64,7 +70,11 @@ export default function FeedbackDialog({ open, onOpenChange }: Props) {
       return;
     }
     setSubmitting(true);
-    const result = await sendFeedback({ kind, message, email, pageUrl });
+    const result = await sendFeedback(
+      isReport
+        ? { kind: 'other', message: `${REPORT_PREFIX} ${pageUrl ?? ''}\n\n${message.trim()}`, email, pageUrl }
+        : { kind, message, email, pageUrl },
+    );
     setSubmitting(false);
     if (result.ok) setSent(true);
     else setError(result.error);
@@ -76,7 +86,7 @@ export default function FeedbackDialog({ open, onOpenChange }: Props) {
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.content} aria-describedby={`${fieldId}-desc`}>
           <div className={styles.header}>
-            <Dialog.Title className={styles.title}>{sent ? 'Thank you!' : 'Send feedback'}</Dialog.Title>
+            <Dialog.Title className={styles.title}>{sent ? 'Thank you!' : isReport ? 'Report this room' : 'Send feedback'}</Dialog.Title>
             <Dialog.Close className={styles.close} aria-label="Close">
               <svg width="14" height="14" viewBox="0 0 24 24" style={{ fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round' }}>
                 <path d="M6 6l12 12M18 6L6 18" />
@@ -87,16 +97,20 @@ export default function FeedbackDialog({ open, onOpenChange }: Props) {
           {sent ? (
             <div className={styles.form}>
               <p id={`${fieldId}-desc`} className={styles.notice}>
-                Your feedback reached the maintainer.{email.trim() ? " If it needs a reply, you'll hear back by email." : ''}
+                {isReport ? 'Thanks — the maintainer will review this room.' : 'Your feedback reached the maintainer.'}
+                {email.trim() ? " If it needs a reply, you'll hear back by email." : ''}
               </p>
               <Dialog.Close className={styles.submit}>Done</Dialog.Close>
             </div>
           ) : (
             <form className={styles.form} onSubmit={handleSubmit}>
               <p id={`${fieldId}-desc`} className={styles.hint}>
-                Found a bug or have an idea? It goes straight to the person who builds CodeShare.
+                {isReport
+                  ? 'Is this room phishing for passwords, spreading malware or abusive? Tell us and it will be reviewed.'
+                  : 'Found a bug or have an idea? It goes straight to the person who builds CodeShare.'}
               </p>
 
+              {!isReport && (
               <div className={styles.kinds} role="radiogroup" aria-label="Type of feedback">
                 {KINDS.map((k) => (
                   <button
@@ -111,15 +125,16 @@ export default function FeedbackDialog({ open, onOpenChange }: Props) {
                   </button>
                 ))}
               </div>
+              )}
 
               <div className={styles.field}>
-                <label className={styles.label} htmlFor={`${fieldId}-message`}>Message</label>
+                <label className={styles.label} htmlFor={`${fieldId}-message`}>{isReport ? 'What’s wrong with it?' : 'Message'}</label>
                 <textarea
                   id={`${fieldId}-message`}
                   className={`${styles.input} ${styles.textarea}`}
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
-                  placeholder={PLACEHOLDER[kind]}
+                  placeholder={isReport ? 'e.g. it shows a fake Google login page' : PLACEHOLDER[kind]}
                   maxLength={FEEDBACK_MAX_LENGTH}
                   rows={5}
                   required
@@ -156,9 +171,10 @@ export default function FeedbackDialog({ open, onOpenChange }: Props) {
               {error && <p className={styles.error} role="alert">{error}</p>}
 
               <button type="submit" className={styles.submit} disabled={submitting || !message.trim()}>
-                {submitting ? 'Sending…' : 'Send feedback'}
+                {submitting ? 'Sending…' : isReport ? 'Send report' : 'Send feedback'}
               </button>
 
+{!isReport && (
               <a
                 className={styles.github}
                 href={githubIssueUrl(kind, message, pageUrl)}
@@ -168,6 +184,7 @@ export default function FeedbackDialog({ open, onOpenChange }: Props) {
                 <ExternalLink size={14} aria-hidden="true" />
                 Or open an issue on GitHub
               </a>
+              )}
             </form>
           )}
         </Dialog.Content>

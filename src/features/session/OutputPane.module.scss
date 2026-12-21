@@ -8,6 +8,9 @@
 // keyframe, classified as such in src/styles/reducedMotion.test.ts and
 // src/styles/motion.scss).
 .pane {
+  // Lets the header drop the "user code" text when the pane itself is narrow
+  // (panes resize independently of the viewport).
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -34,8 +37,34 @@
   font-weight: 600;
 }
 
-.reloadButton {
+.untrusted {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font: 500 11px var(--font-mono);
+  color: var(--faint);
+  cursor: help;
+
+  svg {
+    flex: none;
+    color: oklch(0.78 0.14 75);
+  }
+}
+
+// The icon (with its tooltip) stays when the pane is narrow.
+.untrustedText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  @container (max-width: 360px) {
+    display: none;
+  }
+}
+
+.reloadButton {
   width: 26px;
   height: 26px;
   display: grid;

@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Link } from 'react-router-dom';
-import { FileCode2, FileArchive, FolderOpen, Gamepad2, Link2, LogIn, LogOut, Menu, MessageSquareText, Sparkles } from 'lucide-react';
+import { FileCode2, FileArchive, FolderOpen, Gamepad2, Link2, LogIn, LogOut, Menu, MessageSquareText, Sparkles, Flag } from 'lucide-react';
 import type { SessionType } from './sessionType';
 import type { RoomExportContent } from './exportActions';
 import styles from './RoomMenu.module.scss';
@@ -14,6 +14,7 @@ type Props = {
   onNewSession: (type: SessionType) => void;
   onTakeBreak: () => void;
   onFeedback: () => void;
+  onReport: () => void;
   // Account section. `accountLoading` hides it entirely until auth resolves,
   // so a logged-in visitor never sees a flash of "Log in".
   accountLoading: boolean;
@@ -42,6 +43,7 @@ export default function RoomMenu({
   onNewSession,
   onTakeBreak,
   onFeedback,
+  onReport,
   accountLoading,
   email,
   isAnonymous,
@@ -94,6 +96,10 @@ export default function RoomMenu({
           <DropdownMenu.Item className={styles.item} onSelect={onFeedback}>
             <MessageSquareText size={15} aria-hidden="true" />
             Send feedback
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={styles.item} onSelect={onReport}>
+            <Flag size={15} aria-hidden="true" />
+            Report this room
           </DropdownMenu.Item>
 
           {!accountLoading && (

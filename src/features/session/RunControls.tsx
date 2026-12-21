@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import { runShortcutLabel } from '../../lib/platform';
 import styles from './RunControls.module.scss';
+import { isFromOwnFrame } from '../../lib/frameMessages';
 
 // The Run button and its Ctrl/Cmd+Enter shortcut. Both paths just call
 // `onRun`, which the parent (SessionWorkspace) turns into bumping
@@ -44,10 +45,7 @@ export default function RunControls({ onRun }: { onRun: () => void }) {
     // message is all it can do, and the worst it can trigger is a Run.
     function handleMessage(e: MessageEvent) {
       if (!e.data || e.data.type !== 'run-shortcut') return;
-      const fromOwnFrame = Array.from(document.querySelectorAll('iframe')).some(
-        (frame) => frame.contentWindow !== null && frame.contentWindow === e.source,
-      );
-      if (fromOwnFrame) handleRun();
+      if (isFromOwnFrame(e)) handleRun();
     }
     window.addEventListener('keydown', handleKeydown);
     window.addEventListener('message', handleMessage);

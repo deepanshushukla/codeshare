@@ -198,6 +198,10 @@ const BRIDGE_SCRIPT = `
     }
   });
   window.addEventListener('message', function (event) {
+    // Commands come only from the CodeShare page hosting this frame. A site
+    // that frames CodeShare can still reach this window (frames[0].frames[0])
+    // and must not be able to drive the console or rewrite the preview.
+    if (event.source !== parent) return;
     if (event.data && event.data.type === 'repl') {
       try {
         var replResult = eval(event.data.code);

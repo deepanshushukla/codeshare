@@ -1,4 +1,4 @@
-import { RotateCw } from 'lucide-react';
+import { RotateCw, ShieldAlert } from 'lucide-react';
 import OutputFrame from './OutputFrame';
 import { runShortcutLabel } from '../../lib/platform';
 import styles from './OutputPane.module.scss';
@@ -29,6 +29,15 @@ export default function OutputPane({ onRun, ...frameProps }: OutputFrameProps & 
           ▶
         </span>
         <span>output</span>
+        {/* Anyone can put a convincing fake login form in a shared room, so
+            say plainly whose page this is. */}
+        <span
+          className={styles.untrusted}
+          title="This preview runs code written by people in this room, not by CodeShare. Never type passwords or payment details into it."
+        >
+          <ShieldAlert size={12} aria-hidden="true" />
+          <span className={styles.untrustedText}>user code · don’t enter passwords</span>
+        </span>
         <button type="button" className={styles.reloadButton} title="Reload" aria-label="Reload" onClick={onRun}>
           <RotateCw size={13} />
         </button>
