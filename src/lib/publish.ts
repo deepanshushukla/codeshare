@@ -5,7 +5,16 @@ import type { SessionType } from '../features/session/sessionType';
 // Publish: a frozen, read-only snapshot of a room at /p/:id. All access goes
 // through exact-id functions; see supabase/migrations/0012_published_rooms.sql.
 
-export type Publication = { id: string; updatedAt: string; canManage: boolean };
+export type GalleryStatus = 'none' | 'pending' | 'listed' | 'rejected' | 'hidden';
+
+export type Publication = {
+  id: string;
+  updatedAt: string;
+  canManage: boolean;
+  galleryStatus: GalleryStatus;
+  /** May ask to list it in the gallery now (has an account, not already queued). */
+  canSubmit: boolean;
+};
 
 export type PublishedRoom = {
   id: string;
@@ -29,7 +38,7 @@ export function publishedUrl(id: string): string {
   return `${window.location.origin}/p/${id}`;
 }
 
-function firstRow<T>(data: unknown): T | null {
+export function firstRow<T>(data: unknown): T | null {
   if (Array.isArray(data)) return (data[0] as T | undefined) ?? null;
   return (data as T | null) ?? null;
 }
@@ -38,8 +47,16 @@ function firstRow<T>(data: unknown): T | null {
 export async function fetchRoomPublication(sessionId: string): Promise<Publication | null> {
   const { data, error } = await supabase.rpc('get_session_publication', { p_session_id: sessionId });
   if (error) throw new Error(error.message);
-  const row = firstRow<{ id: string; updated_at: string; can_manage: boolean }>(data);
-  return row ? { id: row.id, updatedAt: row.updated_at, canManage: row.can_manage } : null;
+  const row = firstRow<{ id: string; updated_at: string; can_manage: boolean; gallery_status?: GalleryStatus; can_submit?: boolean }>(data);
+  return row
+    ? {
+        id: row.id,
+        updatedAt: row.updated_at,
+        canManage: row.can_manage,
+        galleryStatus: row.gallery_status ?? 'none',
+        canSubmit: Boolean(row.can_submit),
+      }
+    : null;
 }
 
 /**

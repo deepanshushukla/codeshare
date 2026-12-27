@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowRight, ChevronDown, Gamepad2, Globe, Lock, MessageSquareText, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
+import { ArrowRight, ChevronDown, Compass, Gamepad2, Globe, Lock, MessageSquareText, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { generateSessionId } from '../lib/randomId';
 import type { SessionType } from '../features/session/sessionType';
@@ -263,6 +263,11 @@ export default function Landing() {
             CodeShare
             <span className={styles.brandBracket}>{'}'}</span>
           </span>
+
+          <Link to="/explore" className={styles.feedbackButton}>
+            <Compass size={14} aria-hidden="true" />
+            Explore
+          </Link>
 
           <SupportButton variant="pill" />
 
@@ -645,6 +650,7 @@ export default function Landing() {
         <div className={styles.footerInner}>
           <span>{'{CodeShare}'}</span>
           <span className={styles.footerLinks}>
+            <Link to="/explore">Explore</Link>
             <Link to="/javascript-compiler">JavaScript Compiler</Link>
             <Link to="/react-playground">React Playground</Link>
             <Link to="/privacy">Privacy</Link>

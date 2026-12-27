@@ -230,6 +230,7 @@ export default function Header({
         onOpenChange={setPublishOpen}
         roomId={roomId}
         code={publishCode}
+        isAnonymous={isAnonymous}
         onToast={showToast}
       />
       <AuthModal

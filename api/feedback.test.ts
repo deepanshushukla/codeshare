@@ -92,3 +92,9 @@ test('links only codeshare.in pages, and offers Reply only for a valid email', (
   expect(forged).not.toContain('href="https://evil.example');
   expect(forged).not.toContain('mailto:');
 });
+
+test('a report about a published page links its review page', () => {
+  const { html } = buildEmail({ ...row, page_url: 'https://codeshare.in/p/0123456789abcdef' });
+  expect(html).toContain('https://codeshare.in/review/0123456789abcdef');
+  expect(buildEmail(row).html).not.toContain('/review/');
+});

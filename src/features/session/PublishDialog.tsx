@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { Link } from 'react-router-dom';
 import { Copy, ExternalLink } from 'lucide-react';
+import { requestGalleryListing, withdrawGalleryListing } from '../../lib/gallery';
 import {
   fetchRoomPublication,
   publishRoom,
@@ -17,6 +19,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   roomId: string;
   code: RoomCodeFields;
+  isAnonymous: boolean;
   onToast: (message: string) => void;
 };
 
@@ -37,7 +40,7 @@ function friendlyError(message: string): string {
  * with View code and Remix, so a finished game or demo can be shared without
  * handing out the editable room link.
  */
-export default function PublishDialog({ open, onOpenChange, roomId, code, onToast }: Props) {
+export default function PublishDialog({ open, onOpenChange, roomId, code, isAnonymous, onToast }: Props) {
   const id = useId();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
@@ -64,8 +67,9 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, onToas
     setActionError(null);
     try {
       const wasPublished = Boolean(publication);
-      const publishedId = await publishRoom(roomId, code);
-      setState({ kind: 'ready', publication: { id: publishedId, updatedAt: new Date().toISOString(), canManage: true } });
+      await publishRoom(roomId, code);
+      // Re-read: republishing a gallery entry sends it back for review.
+      setState({ kind: 'ready', publication: await fetchRoomPublication(roomId) });
       onToast(wasPublished ? 'Published version updated' : 'Published');
     } catch (error) {
       setActionError(friendlyError(error instanceof Error ? error.message : ''));
@@ -83,6 +87,22 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, onToas
       onToast('Unpublished. The link no longer works');
     } catch {
       setActionError("Couldn't unpublish right now. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGallery(action: 'submit' | 'withdraw') {
+    if (!publication) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      if (action === 'submit') await requestGalleryListing(roomId, publication.id);
+      else await withdrawGalleryListing(roomId);
+      setState({ kind: 'ready', publication: await fetchRoomPublication(roomId) });
+      onToast(action === 'submit' ? 'Submitted for the gallery' : 'Removed from the gallery');
+    } catch (error) {
+      setActionError(error instanceof Error && action === 'submit' ? error.message : "Couldn't update the gallery right now. Try again.");
     } finally {
       setBusy(false);
     }
@@ -164,6 +184,13 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, onToas
                     <button type="button" className={styles.danger} onClick={handleUnpublish} disabled={busy}>
                       Unpublish
                     </button>
+                    <GallerySection
+                      publication={publication}
+                      isAnonymous={isAnonymous}
+                      busy={busy}
+                      onSubmit={() => handleGallery('submit')}
+                      onWithdraw={() => handleGallery('withdraw')}
+                    />
                   </>
                 ) : (
                   <p className={dialogStyles.hint}>Published by someone else in this room.</p>
@@ -180,5 +207,55 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, onToas
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+const GALLERY_TEXT: Record<Publication['galleryStatus'], string> = {
+  none: 'Want more people to find it? Submit it to the public gallery. It shows up there after a quick review.',
+  pending: 'Waiting for review. It will appear in the gallery once approved.',
+  listed: 'Listed in the gallery. Updating the published version sends it back for review.',
+  rejected: "Not accepted for the gallery. You can update it and submit again.",
+  hidden: 'Hidden from the gallery after a report. You can update it and submit again.',
+};
+
+function GallerySection({
+  publication,
+  isAnonymous,
+  busy,
+  onSubmit,
+  onWithdraw,
+}: {
+  publication: Publication;
+  isAnonymous: boolean;
+  busy: boolean;
+  onSubmit: () => void;
+  onWithdraw: () => void;
+}) {
+  const status = publication.galleryStatus;
+  const needsAccount = isAnonymous && status === 'none';
+  return (
+    <section className={styles.gallery} aria-label="Gallery">
+      <p className={styles.galleryTitle}>
+        Gallery
+        {status === 'listed' && (
+          <Link to="/explore" className={styles.galleryLink}>
+            View gallery
+          </Link>
+        )}
+      </p>
+      <p className={dialogStyles.hint}>
+        {needsAccount ? 'Log in (menu → Log in) to submit it to the public gallery.' : GALLERY_TEXT[status]}
+      </p>
+      {publication.canSubmit && (
+        <button type="button" className={styles.secondary} onClick={onSubmit} disabled={busy}>
+          Submit to gallery
+        </button>
+      )}
+      {(status === 'pending' || status === 'listed') && (
+        <button type="button" className={styles.secondary} onClick={onWithdraw} disabled={busy}>
+          {status === 'pending' ? 'Withdraw' : 'Remove from gallery'}
+        </button>
+      )}
+    </section>
   );
 }

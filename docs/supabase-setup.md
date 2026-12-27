@@ -91,7 +91,28 @@ publishing again replaces the snapshot. RLS is on with **no policies**: everythi
 - `get_session_publication(session_id)`: the room's publication id and whether the caller may manage it.
 - `get_published(id)`: one publication by exact id; granted to `anon` too. Never returns the room id or publisher.
 
-Nothing lists publications (no gallery yet). `/p/` pages render `noindex`.
+`/p/` pages render `noindex`.
+
+### Gallery (`0013_gallery.sql`)
+
+`/explore` lists published rooms the maintainer approved. Columns on `published_rooms`: `gallery_status`
+(`none` → `pending` → `listed` | `rejected`; `listed` → `hidden` | `none`) plus submitted/notified/reviewed/listed
+timestamps.
+
+- `request_gallery_listing(session_id)`: publisher or room owner, **non-anonymous** only. Max 3 pending per user,
+  10 submissions a day. A rejected or hidden entry can be resubmitted only after republishing.
+- Republishing a `listed`/`pending` entry sends it back to `pending`, so nothing unreviewed is ever listed.
+- After submitting, the browser POSTs `{ id }` to `api/gallery-notify.ts`, which claims the row once
+  (`claim_gallery_notice`) and emails `FEEDBACK_TO` a link to `/review/<id>` (same Resend env as feedback).
+- `list_gallery(before, limit)`: listed entries only, newest first; granted to `anon`.
+- `/review` and `/review/:id`: the maintainer approves, rejects, hides or unlists there while logged in.
+  `moderate_gallery`, `list_gallery_review`, `get_gallery_status` check `is_gallery_admin()`: a non-anonymous user
+  whose JWT email is in `private.gallery_admins` (a schema the API doesn't expose). Email links never act by
+  themselves, so mail scanners prefetching them can't change anything. Add an admin with:
+
+  ```sql
+  insert into private.gallery_admins (email) values ('you@example.com');
+  ```
 
 ## Row Level Security
 

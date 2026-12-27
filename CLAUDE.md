@@ -52,6 +52,8 @@ npx supabase db reset   # Re-apply migrations from supabase/migrations/
 - `/` → `Landing` (create new session)
 - `/code/:sessionId` → `SessionRoute` (editor workspace)
 - `/p/:publishId` → `PublishedRoute` (published read-only snapshot: full-screen output, View code, Remix)
+- `/explore` → `Explore` (public gallery of approved published rooms)
+- `/review`, `/review/:publishId` → `Review` (maintainer-only gallery queue; checked server-side by `is_gallery_admin()`)
 - `*` → `NotFound` (404)
 
 ### Data flow
@@ -67,7 +69,7 @@ npx supabase db reset   # Re-apply migrations from supabase/migrations/
   - `OutputFrame` — sandboxed iframe runner
   - `ConsolePanel` — rendered console logs (via postMessage bridge)
   - `UsersMenu` — presence list with per-user editable names
-  - `PublishDialog` — publish / update / unpublish a read-only snapshot (`src/lib/publish.ts`, migration 0012)
+  - `PublishDialog` — publish / update / unpublish a read-only snapshot (`src/lib/publish.ts`, migration 0012), and submit it to the gallery (`src/lib/gallery.ts`, migration 0013)
   - `RoomMenu` — the header hamburger: copy link, publish, theme, export (HTML/ZIP via `exportActions`), new room, send feedback, account
   - `RunControls` — Run button + keyboard shortcuts
   - `useSessionChannel` — owns the session's **single** Realtime channel (both the broadcast and the presence binding, registered before one `subscribe()`); `supabase.channel()` dedupes by topic, so creating it in more than one hook is broken by construction — see `docs/supabase-setup.md`

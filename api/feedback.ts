@@ -130,9 +130,13 @@ export function buildEmail(row: Claimed): { subject: string; text: string; html:
   const replyHref = replyTo
     ? `mailto:${replyTo}?subject=${encodeURIComponent(`Re: your CodeShare ${label.toLowerCase()}`)}`
     : null;
+  // A report about a published page: link its review page, where the
+  // maintainer can hide it from the gallery.
+  const publishedId = pageLink ? /^\/p\/([0-9a-f]{16})$/.exec(new URL(pageLink).pathname)?.[1] : undefined;
   const buttons = [
     replyHref ? button(replyHref, 'Reply', true) : '',
     pageLink ? button(pageLink, 'Open page', !replyHref) : '',
+    publishedId ? button(`https://codeshare.in/review/${publishedId}`, 'Review / hide', false) : '',
   ].join('');
 
   const html = `<!doctype html>

@@ -37,7 +37,9 @@ describe('publish', () => {
 
   test('reads a room publication, or null', async () => {
     rpc.mockResolvedValueOnce({ data: [{ id: 'p1', updated_at: 't', can_manage: true }], error: null });
-    expect(await fetchRoomPublication('room1')).toEqual({ id: 'p1', updatedAt: 't', canManage: true });
+    expect(await fetchRoomPublication('room1')).toEqual({ id: 'p1', updatedAt: 't', canManage: true, galleryStatus: 'none', canSubmit: false });
+    rpc.mockResolvedValueOnce({ data: [{ id: 'p1', updated_at: 't', can_manage: true, gallery_status: 'listed', can_submit: false }], error: null });
+    expect(await fetchRoomPublication('room1')).toMatchObject({ galleryStatus: 'listed' });
     rpc.mockResolvedValueOnce({ data: [], error: null });
     expect(await fetchRoomPublication('room1')).toBeNull();
   });
