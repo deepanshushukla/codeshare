@@ -78,6 +78,21 @@ optional `FEEDBACK_FROM` (default `CodeShare Feedback <feedback@codeshare.in>`, 
 in Resend), and `SUPABASE_URL` / `SUPABASE_ANON_KEY` (falls back to the `VITE_` ones). Without
 `RESEND_API_KEY` the endpoint does nothing.
 
+### Published rooms (`0012_published_rooms.sql`)
+
+**Publish** in a room's menu saves a frozen, read-only copy of the room to `public.published_rooms`, served at
+`/p/:id` (full-screen output, View code, Remix, Report). The publication id is random (16 hex chars) and separate
+from the room id, so the public link never reveals or opens the editable room. One publication per room;
+publishing again replaces the snapshot. RLS is on with **no policies**: everything goes through functions.
+
+- `publish_session(session_id)`: anyone who can open the room may publish it; after that only the publisher or the
+  room owner may republish. Copies the room's *saved* row, so the client saves the code on screen first.
+- `unpublish_session(session_id)`: publisher or room owner.
+- `get_session_publication(session_id)`: the room's publication id and whether the caller may manage it.
+- `get_published(id)`: one publication by exact id; granted to `anon` too. Never returns the room id or publisher.
+
+Nothing lists publications (no gallery yet). `/p/` pages render `noindex`.
+
 ## Row Level Security
 
 RLS is **on** for every table; don't disable it. Every visitor is a real

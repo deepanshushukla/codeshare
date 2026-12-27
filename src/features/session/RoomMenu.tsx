@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Link } from 'react-router-dom';
-import { FileCode2, FileArchive, FolderOpen, Gamepad2, Link2, LogIn, LogOut, Menu, MessageSquareText, Sparkles, Flag } from 'lucide-react';
+import { FileCode2, FileArchive, FolderOpen, Gamepad2, Link2, LogIn, LogOut, Menu, MessageSquareText, Sparkles, Flag, Rocket } from 'lucide-react';
 import type { SessionType } from './sessionType';
 import type { RoomExportContent } from './exportActions';
 import styles from './RoomMenu.module.scss';
@@ -9,6 +9,7 @@ type Props = {
   exportContent: RoomExportContent;
   themeName: string;
   onCopyLink: () => void;
+  onPublish: () => void;
   onOpenTheme: () => void;
   onExport: (kind: 'html' | 'zip') => void;
   onNewSession: (type: SessionType) => void;
@@ -38,6 +39,7 @@ export default function RoomMenu({
   exportContent,
   themeName,
   onCopyLink,
+  onPublish,
   onOpenTheme,
   onExport,
   onNewSession,
@@ -65,6 +67,11 @@ export default function RoomMenu({
           <DropdownMenu.Item className={styles.item} onSelect={onCopyLink}>
             <Link2 size={15} aria-hidden="true" />
             Copy room link
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={styles.item} onSelect={onPublish}>
+            <Rocket size={15} aria-hidden="true" />
+            Publish
+            <span className={styles.hint}>share to play</span>
           </DropdownMenu.Item>
           <DropdownMenu.Item className={styles.item} onSelect={onOpenTheme}>
             <span className={styles.swatch} aria-hidden="true" />

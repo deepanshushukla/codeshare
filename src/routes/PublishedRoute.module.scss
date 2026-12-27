@@ -1,0 +1,263 @@
+// Published page: a slim bar over a full-screen output, with an optional
+// read-only code panel on the right (a bottom sheet on phones).
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+
+  @media (max-width: 479px) {
+    gap: 6px;
+    padding: 0 8px;
+  }
+}
+
+.logo {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-radius: var(--radius-btn);
+  color: var(--text);
+  font: 800 14px var(--font-display);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+.brace {
+  color: var(--acc);
+}
+
+.wordmark {
+  @media (max-width: 759px) {
+    display: none;
+  }
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 700 14px var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.untrusted {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 11px var(--font-mono);
+  color: var(--faint);
+}
+
+.untrustedText {
+  @media (max-width: 899px) {
+    display: none;
+  }
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.button {
+  all: unset;
+  box-sizing: border-box;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 600 13px var(--font-sans);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--acc);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--acc);
+    color: var(--acc-t);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  @media (max-width: 479px) {
+    padding: 0 8px;
+  }
+}
+
+.label {
+  @media (max-width: 479px) {
+    display: none;
+  }
+}
+
+.primary {
+  color: var(--acc-ink);
+  background: var(--acc);
+  border-color: var(--acc);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
+}
+
+.banner {
+  margin: 0;
+  padding: 8px 12px;
+  font: 500 13px var(--font-sans);
+  color: var(--err);
+  border-bottom: 1px solid var(--line);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+
+  @media (max-width: 759px) {
+    flex-direction: column;
+  }
+}
+
+.frame {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  // The user's page sets its own colors; give it the same white canvas a
+  // browser tab would.
+  background: #fff;
+}
+
+.message {
+  margin: auto;
+  font: 500 14px var(--font-sans);
+  color: var(--muted);
+}
+
+.code {
+  flex: none;
+  width: min(44vw, 560px);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--ed, var(--bg2));
+
+  @media (max-width: 759px) {
+    width: auto;
+    height: 50%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.codeTabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.codeTab {
+  all: unset;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  font: 500 12px var(--font-mono);
+  color: var(--muted);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+  white-space: nowrap;
+
+  &[aria-selected='true'] {
+    color: var(--text);
+    background: var(--bg2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+.codeClose {
+  all: unset;
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+.codeBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  font: 400 12.5px/1.6 var(--font-mono);
+  color: var(--text);
+  tab-size: 2;
+  white-space: pre;
+}

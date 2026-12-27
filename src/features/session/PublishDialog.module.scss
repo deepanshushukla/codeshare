@@ -1,0 +1,54 @@
+.linkRow {
+  display: flex;
+  gap: var(--space-1);
+  align-items: stretch;
+}
+
+.iconButton {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--acc);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+.danger {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 0.55rem 1rem;
+  font: 600 13px var(--font-sans);
+  color: var(--err);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--err);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--err);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}

@@ -11,6 +11,8 @@ import ThemeDrawer from '../theme/ThemeDrawer';
 import { useTheme } from '../theme/ThemeProvider';
 import AuthModal from '../auth/AuthModal';
 import FeedbackDialog from '../feedback/FeedbackDialog';
+import PublishDialog from './PublishDialog';
+import type { RoomCodeFields } from '../../lib/publish';
 import SupportButton from '../support/SupportButton';
 import { useAuthUser } from '../auth/useAuthUser';
 import { logout } from '../../lib/supabase';
@@ -86,6 +88,11 @@ export default function Header({
   // would take a modal opened from it down with it.
   const [authMode, setAuthMode] = useState<'signup' | 'login' | null>(null);
   const [feedbackMode, setFeedbackMode] = useState<'feedback' | 'report' | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const publishCode: RoomCodeFields =
+    exportContent.sessionType === 'react'
+      ? { app_jsx: exportContent.appJsx, components_jsx: exportContent.componentsJsx, react_css: exportContent.reactCss }
+      : { html: exportContent.html, css: exportContent.css, js: exportContent.js };
 
   // An anonymous owner can't flip privacy yet (RLS refuses is_private for an
   // anonymous JWT), so the same switch opens signup instead -- converting the
@@ -192,6 +199,7 @@ export default function Header({
           exportContent={exportContent}
           themeName={themeName}
           onCopyLink={copyRoomLink}
+          onPublish={() => setPublishOpen(true)}
           onOpenTheme={() => setThemeDrawerOpen(true)}
           onExport={handleExport}
           onNewSession={openNewSession}
@@ -216,6 +224,13 @@ export default function Header({
         onOpenChange={(open) => {
           if (!open) setFeedbackMode(null);
         }}
+      />
+      <PublishDialog
+        open={publishOpen}
+        onOpenChange={setPublishOpen}
+        roomId={roomId}
+        code={publishCode}
+        onToast={showToast}
       />
       <AuthModal
         open={authMode !== null}

@@ -7,6 +7,7 @@ import NotFound from './routes/NotFound';
 import SessionRoute from './routes/SessionRoute';
 import LegalPage from './routes/LegalPage';
 import MyRooms from './routes/MyRooms';
+import PublishedRoute from './routes/PublishedRoute';
 import { ThemeProvider } from './features/theme/ThemeProvider';
 import ScanlineOverlay from './features/theme/ScanlineOverlay';
 import { RoomTransitionProvider } from './features/transition/RoomTransitionProvider';
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="/javascript-compiler" element={<JavaScriptCompiler />} />
             <Route path="/react-playground" element={<ReactPlayground />} />
             <Route path="/code/:sessionId" element={<SessionRoute />} />
+            <Route path="/p/:publishId" element={<PublishedRoute />} />
             <Route path="/my-rooms" element={<MyRooms />} />
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
