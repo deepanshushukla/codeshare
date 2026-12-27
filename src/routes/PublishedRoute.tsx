@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Code2, Flag, GitFork, RotateCw, ShieldAlert, X } from 'lucide-react';
+import { Code2, Flag, GitFork, Maximize2, Play, RotateCw, ShieldAlert, X } from 'lucide-react';
 import { fetchPublished, type PublishedRoom } from '../lib/publish';
 import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../lib/sandbox';
 import { createRoom } from '../lib/rooms';
@@ -39,6 +39,11 @@ export default function PublishedRoute() {
   const navigate = useNavigate();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [runToken, setRunToken] = useState(0);
+  // Nothing runs until the visitor presses Play: it gives the game keyboard
+  // focus at a moment they chose, and keeps unasked-for code (alerts, sound)
+  // from starting the instant someone opens a shared link.
+  const [playing, setPlaying] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [codeOpen, setCodeOpen] = useState(false);
   const [activeFile, setActiveFile] = useState(0);
   const [reportOpen, setReportOpen] = useState(false);
@@ -93,6 +98,16 @@ export default function PublishedRoute() {
     }
   }
 
+  function restart() {
+    setPlaying(true);
+    setRunToken((t) => t + 1);
+  }
+
+  function fullscreen() {
+    setPlaying(true);
+    stageRef.current?.requestFullscreen?.().catch(() => {});
+  }
+
   if (state.kind === 'missing') return <NotFound />;
 
   const title = room?.title.trim() || 'Untitled';
@@ -123,12 +138,22 @@ export default function PublishedRoute() {
           <button
             type="button"
             className={styles.button}
-            onClick={() => setRunToken((t) => t + 1)}
+            onClick={restart}
             disabled={!room}
             aria-label="Restart"
             title="Restart"
           >
             <RotateCw size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={fullscreen}
+            disabled={!room}
+            aria-label="Fullscreen"
+            title="Fullscreen"
+          >
+            <Maximize2 size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -172,13 +197,30 @@ export default function PublishedRoute() {
       <main className={styles.body}>
         {state.kind === 'error' && <p className={styles.message}>Couldn't load this page. Try refreshing.</p>}
         {room && (
-          <iframe
-            key={runToken}
-            className={styles.frame}
-            title={title}
-            srcDoc={srcDoc}
-            sandbox={SANDBOX_PERMISSIONS}
-          />
+          <div ref={stageRef} className={styles.stage}>
+            {playing ? (
+              <iframe
+                key={runToken}
+                className={styles.frame}
+                title={title}
+                srcDoc={srcDoc}
+                sandbox={SANDBOX_PERMISSIONS}
+                // Keyboard games get the arrow keys straight away.
+                onLoad={(event) => event.currentTarget.focus()}
+              />
+            ) : (
+              <div className={styles.cover}>
+                <p className={styles.coverTitle}>{title}</p>
+                <button type="button" className={styles.playButton} onClick={() => setPlaying(true)} autoFocus>
+                  <Play size={22} aria-hidden="true" />
+                  Play
+                </button>
+                <p className={styles.coverHint}>
+                  {room.sessionType === 'react' ? 'React app' : 'HTML · CSS · JS'} made on CodeShare
+                </p>
+              </div>
+            )}
+          </div>
         )}
 
         {room && codeOpen && (

@@ -50,6 +50,9 @@ describe('PublishedRoute', () => {
     fetchPublished.mockResolvedValue(ROOM);
     renderAt('/p/pub1');
     await screen.findByRole('heading', { name: 'Snake' });
+    // Nothing runs until Play.
+    expect(document.querySelector('iframe')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }));
     const frame = document.querySelector('iframe')!;
     expect(fetchPublished).toHaveBeenCalledWith('pub1');
     expect(frame.getAttribute('sandbox')).toBe(SANDBOX_PERMISSIONS);
