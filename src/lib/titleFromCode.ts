@@ -83,8 +83,13 @@ function comments(js: string): string[] {
   ];
 }
 
+// Text directly inside a matching JSX element: <h1>Snake</h1>. Requiring the
+// same tag on both sides keeps plain JS out -- a bare `>...<` match used to
+// pick up code between an arrow `=>` and a `<=` comparison as the "title".
 function jsxTexts(jsx: string): string[] {
-  return allMatches(jsx, />([^<>]+)</g).filter((t) => /[a-z]/i.test(t.replace(/\{[^}]*\}/g, '')));
+  return Array.from(jsx.matchAll(/<([A-Za-z][\w.-]*)\b[^<>]*>([^<>]+)<\/\1\s*>/g), (m) => m[2]).filter((t) =>
+    /[a-z]/i.test(t.replace(/\{[^}]*\}/g, '')),
+  );
 }
 
 /** Named functions/classes/arrow components, split into words: "TodoList" → "Todo List". */

@@ -66,6 +66,23 @@ describe('titleFromCode', () => {
     expect(titleFromCode('react', { html: '', js: '', app_jsx, components_jsx })).toBe('Todo List');
   });
 
+  test('react: code between => and <= is not mistaken for JSX text', () => {
+    const app_jsx = [
+      'const delay = (tm = 500) => new Promise((r) => setTimeout(r, tm));',
+      '// 1. Fetch with retry',
+      'const f = async (url, n) => { if (!res.ok) throw new Error(`x`); if (n <= 0) throw e; };',
+      'function App() {',
+      '  return <h1>Welcome to CodeShare 👋</h1>;',
+      '}',
+    ].join('\n');
+    expect(titleFromCode('react', { html: '', js: '', app_jsx })).toBe('1. Fetch with retry');
+  });
+
+  test('react: nested JSX text still names the room', () => {
+    const app_jsx = 'function App() {\n  return <main className="x"><h1>Snake Game</h1></main>;\n}';
+    expect(titleFromCode('react', { html: '', js: '', app_jsx })).toBe('Snake Game');
+  });
+
   test('isGenericTitle: empty, starter and fallback titles are generic', () => {
     expect(isGenericTitle('')).toBe(true);
     expect(isGenericTitle(null)).toBe(true);
