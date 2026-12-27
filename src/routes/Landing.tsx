@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowRight, ChevronDown, Compass, Gamepad2, Globe, Lock, MessageSquareText, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
+import { ArrowRight, ChevronDown, Compass, Gamepad2, GitFork, Play, Rocket, Globe, Lock, MessageSquareText, Plus, RefreshCw, ShieldCheck, Trophy, UserX, WifiOff } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { generateSessionId } from '../lib/randomId';
 import type { SessionType } from '../features/session/sessionType';
@@ -609,6 +609,78 @@ export default function Landing() {
                 Play now
               </button>
               <span className={styles.kbdHint}>Or find it in any room&rsquo;s header.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.publishMode} aria-labelledby="publish-mode-title">
+        <div className={`${styles.privateModeInner} ${styles.publishModeInner}`}>
+          <div className={styles.privateModeCopy}>
+            <p className={styles.privateModeEyebrow}>
+              <span className={styles.privateModeBadge}>New</span>
+              Publish &amp; Explore
+            </p>
+            <h2 id="publish-mode-title">
+              Built something fun? <span className={styles.privateModeAccent}>Publish it.</span>
+            </h2>
+            <p className={styles.privateModeLead}>
+              Turn any room into a read-only page with its own link. People press Play to try it full screen, read
+              the code and remix their own copy, while your room stays yours.
+            </p>
+            <ul className={styles.privateModeList}>
+              <li>
+                <Rocket size={20} aria-hidden="true" />
+                <span>
+                  <strong>One-click publish.</strong> Menu &rarr; Publish in any room. Keep editing, then publish your
+                  changes when you&rsquo;re ready.
+                </span>
+              </li>
+              <li>
+                <GitFork size={20} aria-hidden="true" />
+                <span>
+                  <strong>Look, try, remix.</strong> Visitors play it, view the source, and copy it into a new room of
+                  their own. Nobody can change yours.
+                </span>
+              </li>
+              <li>
+                <Compass size={20} aria-hidden="true" />
+                <span>
+                  <strong>Get featured in Explore.</strong> Submit it to the public gallery. Every entry is reviewed
+                  before it&rsquo;s listed.
+                </span>
+              </li>
+            </ul>
+            <div className={styles.privateModeActions}>
+              <Link to="/explore" className={`${styles.ctaButton} ${styles.privateModeCta}`}>
+                <Compass size={18} aria-hidden="true" />
+                Explore the gallery
+              </Link>
+              <span className={styles.kbdHint}>Or start a room and find Publish in its menu.</span>
+            </div>
+          </div>
+
+          <div className={styles.publishVisual} aria-hidden="true">
+            <div className={styles.publishCard}>
+              <div className={styles.breakCardBar}>
+                <span>codeshare.in/p/…</span>
+                <span className={styles.breakCardScore}>Remix</span>
+              </div>
+              <div className={styles.publishCover}>
+                <span className={styles.publishTitle}>Arrow Dash</span>
+                <span className={styles.publishPlay}>
+                  <Play size={14} />
+                  Play
+                </span>
+                <span className={styles.publishHint}>made on CodeShare</span>
+              </div>
+            </div>
+            <div className={styles.publishTiles}>
+              {['S', 'P', 'T'].map((letter, i) => (
+                <span key={letter} className={styles.publishTile} style={{ ['--hue' as string]: String(150 + i * 70) }}>
+                  {letter}
+                </span>
+              ))}
             </div>
           </div>
         </div>

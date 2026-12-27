@@ -855,6 +855,93 @@
   }
 }
 
+// --- Publish & Explore section ----------------------------------------------
+// Same card as Private/Break mode, copy left and visual right: a mini
+// published page (cover + Play) over a row of gallery tiles.
+
+.publishMode {
+  position: relative;
+  z-index: 1;
+  padding: clamp(32px, 4vw, 56px) 20px 0;
+}
+
+.publishModeInner {
+  background:
+    radial-gradient(circle at 85% 70%, var(--acc-soft), transparent 55%),
+    var(--bg2);
+}
+
+.publishVisual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 320px;
+  justify-content: center;
+}
+
+.publishCard {
+  width: min(100%, 360px);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-pane);
+  background: var(--bg);
+  box-shadow: 0 30px 80px -30px var(--glow);
+  overflow: hidden;
+  animation: lockFloat 5s ease-in-out infinite;
+  animation-play-state: var(--play);
+}
+
+.publishCover {
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--acc) 18%, transparent), transparent 65%),
+    var(--ed, var(--bg));
+}
+
+.publishTitle {
+  font: 800 24px var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.publishPlay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--acc);
+  color: var(--acc-ink);
+  font: 800 14px var(--font-sans);
+  box-shadow: 0 0 22px var(--glow);
+}
+
+.publishHint {
+  font: 500 11px var(--font-mono);
+  color: var(--muted);
+}
+
+.publishTiles {
+  display: flex;
+  gap: 10px;
+}
+
+.publishTile {
+  width: 64px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: oklch(0.8 0.14 var(--hue));
+  color: oklch(0.22 0.05 var(--hue));
+  font: 800 18px var(--font-display);
+}
+
 .features {
   position: relative;
   // Content sections sit above the fixed, z-index:0 .gridBackground layer
