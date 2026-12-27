@@ -39,7 +39,7 @@ export default function PublishedRoute() {
   const navigate = useNavigate();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [runToken, setRunToken] = useState(0);
-  // Nothing runs until the visitor presses Play: it gives the game keyboard
+  // Nothing runs until the visitor presses Run: it gives the game keyboard
   // focus at a moment they chose, and keeps unasked-for code (alerts, sound)
   // from starting the instant someone opens a shared link.
   const [playing, setPlaying] = useState(false);
@@ -213,7 +213,7 @@ export default function PublishedRoute() {
                 <p className={styles.coverTitle}>{title}</p>
                 <button type="button" className={styles.playButton} onClick={() => setPlaying(true)} autoFocus>
                   <Play size={22} aria-hidden="true" />
-                  Play
+                  Run
                 </button>
                 <p className={styles.coverHint}>
                   {room.sessionType === 'react' ? 'React app' : 'HTML · CSS · JS'} made on CodeShare

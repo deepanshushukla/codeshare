@@ -625,7 +625,7 @@ export default function Landing() {
               Built something fun? <span className={styles.privateModeAccent}>Publish it.</span>
             </h2>
             <p className={styles.privateModeLead}>
-              Turn any room into a read-only page with its own link. People press Play to try it full screen, read
+              Turn any room into a read-only page with its own link. People press Run to try it full screen, read
               the code and remix their own copy, while your room stays yours.
             </p>
             <ul className={styles.privateModeList}>
@@ -639,7 +639,7 @@ export default function Landing() {
               <li>
                 <GitFork size={20} aria-hidden="true" />
                 <span>
-                  <strong>Look, try, remix.</strong> Visitors play it, view the source, and copy it into a new room of
+                  <strong>Look, try, remix.</strong> Visitors run it, view the source, and copy it into a new room of
                   their own. Nobody can change yours.
                 </span>
               </li>
@@ -670,7 +670,7 @@ export default function Landing() {
                 <span className={styles.publishTitle}>Arrow Dash</span>
                 <span className={styles.publishPlay}>
                   <Play size={14} />
-                  Play
+                  Run
                 </span>
                 <span className={styles.publishHint}>made on CodeShare</span>
               </div>

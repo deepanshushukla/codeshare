@@ -174,7 +174,7 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, isAnon
             {state.kind === 'ready' && !publication && (
               <>
                 <p id={`${id}-desc`} className={dialogStyles.hint}>
-                  Share a read-only copy of this room at its own link. People can play it full screen, view the code
+                  Share a read-only copy of this room at its own link. People can run it full screen, view the code
                   and remix it, but they can't change yours. Edits you make here later only show up there when you publish again.
                 </p>
                 <button type="button" className={dialogStyles.submit} onClick={handlePublish} disabled={busy}>
@@ -186,7 +186,7 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, isAnon
             {state.kind === 'ready' && publication && (
               <>
                 <p id={`${id}-desc`} className={dialogStyles.hint}>
-                  Anyone with this link can play it, view the code and remix it. They can't edit this room.
+                  Anyone with this link can run it, view the code and remix it. They can't edit this room.
                 </p>
                 <div className={styles.linkRow}>
                   <input
