@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom';
 import { Copy, ExternalLink } from 'lucide-react';
 import { requestGalleryListing, withdrawGalleryListing } from '../../lib/gallery';
 import {
+  fetchPublished,
   fetchRoomPublication,
   publishRoom,
   publishedUrl,
   unpublishRoom,
   type Publication,
+  type PublishedRoom,
   type RoomCodeFields,
 } from '../../lib/publish';
 import dialogStyles from '../feedback/FeedbackDialog.module.scss';
@@ -28,6 +30,18 @@ type State =
   | { kind: 'ready'; publication: Publication | null }
   | { kind: 'error'; message: string };
 
+/** True when the room's code matches what's on the published page. */
+export function matchesPublished(code: RoomCodeFields, published: PublishedRoom): boolean {
+  if ('app_jsx' in code) {
+    return (
+      code.app_jsx === published.appJsx &&
+      code.components_jsx === published.componentsJsx &&
+      code.react_css === published.reactCss
+    );
+  }
+  return code.html === published.html && code.css === published.css && code.js === published.js;
+}
+
 function friendlyError(message: string): string {
   if (message.includes('already published by someone else')) {
     return 'Someone else in this room already published it. Only they or the room owner can update it.';
@@ -45,14 +59,25 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, isAnon
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // What the published page currently runs, to tell the user when the room
+  // has changes that aren't on it yet. null: unknown (not loaded or failed).
+  const [published, setPublished] = useState<PublishedRoom | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     setState({ kind: 'loading' });
     setActionError(null);
+    setPublished(null);
     fetchRoomPublication(roomId)
-      .then((publication) => active && setState({ kind: 'ready', publication }))
+      .then(async (publication) => {
+        if (!active) return;
+        setState({ kind: 'ready', publication });
+        if (publication) {
+          const snapshot = await fetchPublished(publication.id).catch(() => null);
+          if (active) setPublished(snapshot);
+        }
+      })
       .catch(() => active && setState({ kind: 'error', message: "Couldn't check whether this room is published." }));
     return () => {
       active = false;
@@ -61,15 +86,17 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, isAnon
 
   const publication = state.kind === 'ready' ? state.publication : null;
   const link = publication ? publishedUrl(publication.id) : '';
+  const outdated = Boolean(publication && published && !matchesPublished(code, published));
 
   async function handlePublish() {
     setBusy(true);
     setActionError(null);
     try {
       const wasPublished = Boolean(publication);
-      await publishRoom(roomId, code);
+      const publishedId = await publishRoom(roomId, code);
       // Re-read: republishing a gallery entry sends it back for review.
       setState({ kind: 'ready', publication: await fetchRoomPublication(roomId) });
+      setPublished(await fetchPublished(publishedId).catch(() => null));
       onToast(wasPublished ? 'Published version updated' : 'Published');
     } catch (error) {
       setActionError(friendlyError(error instanceof Error ? error.message : ''));
@@ -176,10 +203,23 @@ export default function PublishDialog({ open, onOpenChange, roomId, code, isAnon
                     <ExternalLink size={15} aria-hidden="true" />
                   </a>
                 </div>
+                {publication.canManage && outdated && (
+                  <p className={styles.outdated} role="status">
+                    This room has changes that aren't on the published page yet.
+                  </p>
+                )}
+                {publication.canManage && published && !outdated && (
+                  <p className={dialogStyles.hint}>The published page is up to date with this room.</p>
+                )}
                 {publication.canManage ? (
                   <>
-                    <button type="button" className={dialogStyles.submit} onClick={handlePublish} disabled={busy}>
-                      {busy ? 'Working…' : 'Update with current code'}
+                    <button
+                      type="button"
+                      className={outdated || !published ? dialogStyles.submit : styles.secondary}
+                      onClick={handlePublish}
+                      disabled={busy}
+                    >
+                      {busy ? 'Publishing…' : outdated ? 'Publish changes' : 'Update with current code'}
                     </button>
                     <button type="button" className={styles.danger} onClick={handleUnpublish} disabled={busy}>
                       Unpublish

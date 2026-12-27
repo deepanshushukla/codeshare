@@ -3,10 +3,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const fetchRoomPublication = vi.fn();
+const fetchPublished = vi.fn();
 const publishRoom = vi.fn();
 const unpublishRoom = vi.fn();
 vi.mock('../../lib/publish', () => ({
   fetchRoomPublication: (...args: unknown[]) => fetchRoomPublication(...args),
+  fetchPublished: (...args: unknown[]) => fetchPublished(...args),
   publishRoom: (...args: unknown[]) => publishRoom(...args),
   unpublishRoom: (...args: unknown[]) => unpublishRoom(...args),
   publishedUrl: (id: string) => `https://codeshare.in/p/${id}`,
@@ -44,6 +46,7 @@ const pub = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   fetchRoomPublication.mockReset();
+  fetchPublished.mockReset().mockResolvedValue(null);
   publishRoom.mockReset();
   unpublishRoom.mockReset();
   onToast.mockReset();
@@ -113,5 +116,17 @@ describe('PublishDialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove from gallery' }));
     expect(withdrawGalleryListing).toHaveBeenCalledWith('room1');
     expect(onToast).toHaveBeenCalledWith('Removed from the gallery');
+  });
+
+  test('says when the room has changes the published page lacks, and publishes them', async () => {
+    const snapshot = (html: string) => ({ id: 'abc123', sessionType: 'web', title: '', html, css: '', js: '', appJsx: '', componentsJsx: '', reactCss: '', updatedAt: 't' });
+    fetchRoomPublication.mockResolvedValue(pub());
+    fetchPublished.mockResolvedValueOnce(snapshot('<h1>old</h1>')).mockResolvedValue(snapshot(CODE.html));
+    publishRoom.mockResolvedValue('abc123');
+    renderDialog();
+    expect(await screen.findByText(/changes that aren't on the published page/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish changes' }));
+    expect(publishRoom).toHaveBeenCalledWith('room1', CODE);
+    expect(await screen.findByText('The published page is up to date with this room.')).toBeInTheDocument();
   });
 });
