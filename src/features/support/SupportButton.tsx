@@ -59,7 +59,7 @@ export default function SupportButton({ variant }: Props) {
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={styles.menu} sideOffset={8} align="end">
           <DropdownMenu.Label className={styles.menuTitle}>Support CodeShare</DropdownMenu.Label>
-          <p className={styles.menuNote}>Keeps it free and ad-free. Any amount helps.</p>
+          <p className={styles.menuNote}>Keeps CodeShare free. Any amount helps.</p>
           {channels.map((c) => {
             const Icon = ICON[c.id];
             return (

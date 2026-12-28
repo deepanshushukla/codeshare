@@ -264,3 +264,9 @@
   border: 1px solid var(--line2);
   border-radius: var(--radius-btn);
 }
+
+// Google AdSense unit below the gallery grid (renders nothing until configured).
+.adSlot {
+  margin-top: 40px;
+  padding: 0;
+}

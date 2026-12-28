@@ -1174,3 +1174,9 @@
     outline-offset: 2px;
   }
 }
+
+// Google AdSense unit between the use cases and the final CTA (AdSlot renders
+// nothing until VITE_ADSENSE_SLOT is set).
+.adSlot {
+  margin-bottom: clamp(48px, 6vw, 80px);
+}

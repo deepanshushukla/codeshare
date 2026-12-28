@@ -8,7 +8,7 @@ import legal from './LegalPage.module.scss';
 // Google sign-in app requires them to exist on codeshare.in.
 
 const CONTACT = 'deeps1790@gmail.com';
-const UPDATED = 'November 29, 2026';
+const UPDATED = 'December 29, 2026';
 
 function Privacy() {
   return (
@@ -44,12 +44,19 @@ function Privacy() {
           <strong>Basic usage analytics.</strong> Anonymous, aggregated page-view statistics (Vercel Analytics),
           without cookies or cross-site tracking.
         </li>
+        <li>
+          <strong>Advertising.</strong> The home page and the Explore gallery may show ads served by Google AdSense.
+          Google and its partners may use cookies to show ads based on your visits to this and other sites. You can
+          turn off personalised ads in <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google Ad Settings</a>,
+          and read <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses data from partner sites</a>.
+          No ads are shown inside rooms or on published pages, and your code is never shared with advertisers.
+        </li>
       </ul>
 
       <h2>How it is used</h2>
       <p>
         Only to run CodeShare: saving and syncing rooms, letting you find your rooms again, keeping private rooms
-        private, sending login emails you ask for, and reading feedback you send. We do not sell your data, show ads, or share it with anyone
+        private, sending login emails you ask for, and reading feedback you send. We do not sell your data or share it with anyone
         beyond the service providers below.
       </p>
 
@@ -62,7 +69,8 @@ function Privacy() {
       <h2>Service providers</h2>
       <p>
         CodeShare is hosted on Vercel; rooms and accounts are stored with Supabase; login emails are sent through
-        Resend. Google and GitHub are used only if you choose to sign in with them.
+        Resend. Google and GitHub are used only if you choose to sign in with them. Ads on the home and Explore
+        pages are served by Google AdSense.
       </p>
 
       <h2>Your choices</h2>

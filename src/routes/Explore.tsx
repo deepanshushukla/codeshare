@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageSeo from '../lib/seo';
+import AdSlot from '../features/ads/AdSlot';
 import { GALLERY_PAGE_SIZE, listGallery, type GalleryEntry } from '../lib/gallery';
 import { avatarColorFor } from '../lib/avatarColor';
 import styles from './Gallery.module.scss';
@@ -78,6 +79,8 @@ export default function Explore() {
             {loadingMore ? 'Loading…' : 'Load more'}
           </button>
         )}
+
+        <AdSlot className={styles.adSlot} />
       </main>
     </div>
   );

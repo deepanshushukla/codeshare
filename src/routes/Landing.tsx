@@ -12,6 +12,7 @@ import AccountMenu from '../features/auth/AccountMenu';
 import AuthModal from '../features/auth/AuthModal';
 import FeedbackDialog from '../features/feedback/FeedbackDialog';
 import SupportButton from '../features/support/SupportButton';
+import AdSlot from '../features/ads/AdSlot';
 import OrbitVisual from './Landing/OrbitVisual';
 import BreakGame from '../features/breakMode/BreakGame';
 import { openBreakMode, useBreakModeOpen } from '../features/breakMode/breakModeStore';
@@ -706,6 +707,8 @@ export default function Landing() {
           ))}
         </div>
       </section>
+
+      <AdSlot className={styles.adSlot} />
 
       <section className={styles.ctaSection}>
         <Link to={roomHref} className={styles.ctaBlock} onClick={handleCreateClick}>
