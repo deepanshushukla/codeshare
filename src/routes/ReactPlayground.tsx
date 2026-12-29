@@ -111,7 +111,8 @@ export default function ReactPlayground() {
       </section>
 
       <p className={styles.crossLink}>
-        Just need plain JavaScript? Try the <Link to="/javascript-compiler">online JavaScript compiler</Link>.
+        Just need plain JavaScript? Try the <Link to="/javascript-compiler">online JavaScript compiler</Link>. Writing
+        Python? Use the <Link to="/python-online-compiler">Python online compiler</Link>.
       </p>
 
       <footer className={styles.footer}>

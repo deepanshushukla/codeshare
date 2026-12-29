@@ -1,4 +1,4 @@
-// Shared by the SEO landing pages (JavaScriptCompiler, ReactPlayground) --
+// Shared by the SEO landing pages (JavaScriptCompiler, ReactPlayground, PythonCompiler) --
 // a plain, prose-centric layout rather than Landing's animated hero, since
 // these pages exist to carry unique copy for a search intent, not to
 // restate Landing's product tour.
@@ -137,6 +137,27 @@
     color: var(--muted);
     text-wrap: pretty;
   }
+
+  // Section headings within the body copy (the Python page has several).
+  h2 {
+    margin: 36px 0 14px;
+    font: 700 clamp(20px, 2.4vw, 26px) / 1.2 var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+}
+
+// A short, real example of what the page's tool runs.
+.codeSample {
+  max-width: 720px;
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  overflow-x: auto;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  background: var(--bg2);
+  color: var(--text);
+  font: 13px / 1.6 var(--font-mono);
 }
 
 .faq {

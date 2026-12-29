@@ -3,6 +3,7 @@ import { Analytics } from '@vercel/analytics/react';
 import Landing from './routes/Landing';
 import JavaScriptCompiler from './routes/JavaScriptCompiler';
 import ReactPlayground from './routes/ReactPlayground';
+import PythonCompiler, { PYTHON_COMPILER_PATH } from './routes/PythonCompiler';
 import NotFound from './routes/NotFound';
 import SessionRoute from './routes/SessionRoute';
 import LegalPage from './routes/LegalPage';
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/javascript-compiler" element={<JavaScriptCompiler />} />
             <Route path="/react-playground" element={<ReactPlayground />} />
+            <Route path={PYTHON_COMPILER_PATH} element={<PythonCompiler />} />
             <Route path="/code/:sessionId" element={<SessionRoute />} />
             <Route path="/p/:publishId" element={<PublishedRoute />} />
             <Route path="/explore" element={<Explore />} />

@@ -731,6 +731,7 @@ export default function Landing() {
             <Link to="/explore">Explore</Link>
             <Link to="/javascript-compiler">JavaScript Compiler</Link>
             <Link to="/react-playground">React Playground</Link>
+            <Link to="/python-online-compiler">Python Compiler</Link>
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>
             <button type="button" className={styles.footerLinkButton} onClick={() => setFeedbackOpen(true)}>

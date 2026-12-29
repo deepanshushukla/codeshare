@@ -111,7 +111,8 @@ export default function JavaScriptCompiler() {
       </section>
 
       <p className={styles.crossLink}>
-        Need JSX and hooks instead? Try the <Link to="/react-playground">React playground</Link>.
+        Need JSX and hooks instead? Try the <Link to="/react-playground">React playground</Link>, or run Python with
+        the <Link to="/python-online-compiler">Python online compiler</Link>.
       </p>
 
       <footer className={styles.footer}>
