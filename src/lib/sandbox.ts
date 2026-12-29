@@ -566,6 +566,16 @@ export function cleanPythonTraceback(text: string): string {
 // places: the Console (with the Python REPL) and a terminal view in the
 // Output pane -- which is also what the published page and the exported HTML
 // file show, since those have no Console panel.
+//
+// The interpreter is warm: Pyodide starts loading as soon as the document
+// does (before anyone presses Run), and stays loaded across runs. A Run is a
+// `{ type: 'python-run', code, requirements }` message from the parent; each
+// one gets a fresh `__main__` namespace (so it behaves like `python main.py`),
+// and packages are installed once and reused. While a run is in progress the
+// runtime reports `{ type: 'python-state', executing: true }` while user code
+// runs, so a Run then replaces the whole frame instead (a stuck loop can't be
+// interrupted from here); a Run during loading/installing just queues. `quiet` runs (a replay into a freshly mounted Output pane) write only
+// to the terminal, never to the Console, so nothing is shown twice there.
 const PYTHON_RUNNER_SCRIPT = `
 (function () {
   var parseRequirements = ${parseRequirements.toString()};
@@ -573,6 +583,7 @@ const PYTHON_RUNNER_SCRIPT = `
   var config = window.__csPython;
   var statusEl = document.getElementById('__cs_status');
   var terminalEl = document.getElementById('__cs_terminal');
+  var quiet = false;
 
   function setStatus(state, text) {
     statusEl.setAttribute('data-state', state);
@@ -585,12 +596,17 @@ const PYTHON_RUNNER_SCRIPT = `
     terminalEl.appendChild(span);
     terminalEl.hidden = false;
   }
-  function out(text) { console.log(text); toTerminal('out', text); }
-  function err(text) { console.warn(text); toTerminal('err', text); }
-  function info(text) { console.info(text); }
+  function out(text) { if (!quiet) console.log(text); toTerminal('out', text); }
+  function err(text) { if (!quiet) console.warn(text); toTerminal('err', text); }
+  function info(text) { if (!quiet) console.info(text); }
   function failure(text) {
-    parent.postMessage({ type: 'runtime-error', message: text }, '*');
+    if (!quiet) parent.postMessage({ type: 'runtime-error', message: text }, '*');
     toTerminal('err', text);
+  }
+  // True only while user code itself runs: that's the one state a Run can't
+  // wait out (the loop may never end), so the parent replaces the frame.
+  function reportExecuting(executing) {
+    parent.postMessage({ type: 'python-state', executing: executing }, '*');
   }
 
   // stdout/stderr arrive as raw bytes; lines are relayed whole so print()
@@ -613,151 +629,207 @@ const PYTHON_RUNNER_SCRIPT = `
       flush: function () { if (pending) emit(this.takePending()); },
     };
   }
-
-  window.__csRepl = function () {
-    failure('Press Run first -- the Python console starts when main.py runs.');
-  };
-
-  if (!config.code.trim()) return;
-
-  var started = Date.now();
   var stdout = lineWriter(out);
   var stderr = lineWriter(err);
+  var silent = { batched: function () {} };
 
-  (async function () {
-    var pyodide;
+  var pyodide = null;
+  var loading = null;
+  function ensurePython() {
+    if (!loading) {
+      loading = loadPyodide({ indexURL: config.indexURL, stdout: function () {}, stderr: function () {} }).then(function (py) {
+        pyodide = py;
+        // input(): the prompt text is whatever was printed without a newline.
+        py.setStdin({
+          stdin: function () {
+            var question = stdout.takePending();
+            var answer = window.prompt(question || 'input()');
+            if (answer === null) return null;
+            out(question + answer);
+            return answer + '\\n';
+          },
+        });
+        return py;
+      });
+      // A failed load is retried on the next Run rather than cached.
+      loading.catch(function () { loading = null; });
+    }
+    return loading;
+  }
+
+  // Python buffers a line printed without a newline; push it out to the
+  // writers above so it shows before "Finished" (or the error).
+  function flushAll() {
     try {
-      setStatus('loading', 'Loading Python…');
-      pyodide = await loadPyodide({ indexURL: config.indexURL });
+      pyodide.runPython('import sys\\nsys.stdout.flush()\\nsys.stderr.flush()');
     } catch (e) {
-      setStatus('error', 'Python could not load');
-      failure('Python could not load (' + (e && e.message ? e.message : e) + '). Check your connection and press Run again.');
-      return;
+      // Nothing useful to do if the streams are gone.
     }
-    // Python buffers a line printed without a newline; push it out to the
-    // writers above so it shows before "Finished" (or the error).
-    function flushAll() {
-      try {
-        pyodide.runPython('import sys\\nsys.stdout.flush()\\nsys.stderr.flush()');
-      } catch (e) {
-        // Nothing useful to do if the streams are gone.
-      }
-      stdout.flush();
-      stderr.flush();
-    }
-    // input(): the prompt text is whatever was printed without a newline.
-    pyodide.setStdin({
-      stdin: function () {
-        var question = stdout.takePending();
-        var answer = window.prompt(question || 'input()');
-        if (answer === null) return null;
-        out(question + answer);
-        return answer + '\\n';
-      },
-    });
+    stdout.flush();
+    stderr.flush();
+  }
 
-    var reqs = parseRequirements(config.requirements);
+  var installed = {};
+  var micropip = null;
+  async function installPackages(requirements) {
+    var reqs = parseRequirements(requirements);
     reqs.skipped.forEach(function (line) {
       err('Skipped "' + line + '" in requirements.txt: pip options don\\'t apply in the browser.');
     });
-    if (reqs.packages.length) {
-      setStatus('installing', 'Installing ' + reqs.packages.join(', ') + '…');
-      info('Installing ' + reqs.packages.join(', ') + '…');
-      try {
-        await pyodide.loadPackage('micropip', { messageCallback: function () {}, errorCallback: function () {} });
-      } catch (e) {
-        setStatus('error', 'Packages could not be installed');
-        failure('The package installer could not load. Check your connection and press Run again.');
-        return;
-      }
-      // micropip prints "Loading numpy" / "Loaded numpy" to stdout; that's
-      // installer chatter, not the program's output.
-      pyodide.setStdout({ batched: function () {} });
-      var micropip = pyodide.pyimport('micropip');
-      var failed = [];
-      for (var i = 0; i < reqs.packages.length; i++) {
-        try {
-          await micropip.install(reqs.packages[i]);
-        } catch (e) {
-          var reason = String(e && e.message ? e.message : e).trim().split('\\n').pop();
-          failed.push('  ' + reqs.packages[i] + ': ' + reason);
-        }
-      }
-      if (failed.length) {
-        setStatus('error', 'Some packages could not be installed');
-        failure(
-          'Could not install:\\n' + failed.join('\\n') +
-          '\\n\\nIn the browser you can use the packages Pyodide ships (numpy, pandas, matplotlib, scipy, ' +
-          'scikit-learn, …) and pure-Python packages from PyPI. Check the spelling in the Packages tab and Run again.'
-        );
-        return;
-      }
-      try {
-        var versions = pyodide.runPython(
-          'import micropip as __cs_m\\n' +
-          '", ".join(f"{p.name} {p.version}" for p in __cs_m.list().values())'
-        );
-        var wanted = reqs.packages.map(function (p) { return p.split(/[<>=!~\\[;\\s]/)[0].toLowerCase().replace(/[_.]+/g, '-'); });
-        var shown = versions.split(', ').filter(function (entry) {
-          return wanted.indexOf(entry.split(' ')[0].toLowerCase().replace(/[_.]+/g, '-')) !== -1;
-        });
-        info('Installed ' + (shown.length ? shown.join(', ') : reqs.packages.join(', ')));
-      } catch (e) {
-        info('Installed ' + reqs.packages.join(', '));
-      }
-    }
-
-    pyodide.setStdout(stdout);
-    pyodide.setStderr(stderr);
-
-    // After the run, the Console's input box evaluates Python in main.py's
-    // namespace, so variables can be inspected like in \`python -i\`.
-    var replQueue = Promise.resolve();
-    window.__csRepl = function (code) {
-      replQueue = replQueue.then(async function () {
-        try {
-          pyodide.globals.set('__cs_src', code);
-          var shown = await pyodide.runPythonAsync(
-            'from pyodide.code import eval_code_async as __cs_eval\\n' +
-            '__cs_value = await __cs_eval(__cs_src, globals(), filename="<console>")\\n' +
-            'None if __cs_value is None else repr(__cs_value)'
-          );
-          flushAll();
-          if (shown !== undefined && shown !== null) {
-            parent.postMessage({ type: 'console', level: 'result', args: [shown] }, '*');
-          }
-        } catch (e) {
-          flushAll();
-          parent.postMessage({ type: 'console', level: 'error', args: [cleanPythonTraceback(e && e.message ? e.message : String(e))] }, '*');
-        }
-      });
-    };
-
-    setStatus('running', 'Running main.py…');
+    var missing = reqs.packages.filter(function (p) { return !installed[p]; });
+    if (!missing.length) return true;
+    setStatus('installing', 'Installing ' + missing.join(', ') + '…');
+    info('Installing ' + missing.join(', ') + '…');
+    // micropip prints "Loading numpy" / "Loaded numpy" to stdout; that's
+    // installer chatter, not the program's output.
+    pyodide.setStdout(silent);
+    pyodide.setStderr(silent);
     try {
-      await pyodide.runPythonAsync(config.code, { filename: 'main.py' });
-      flushAll();
-      var seconds = ((Date.now() - started) / 1000).toFixed(1);
-      setStatus('done', 'Finished in ' + seconds + ' s');
-      if (!terminalEl.hasChildNodes()) toTerminal('muted', '(no output -- use print() to show something)');
+      if (!micropip) {
+        await pyodide.loadPackage('micropip', { messageCallback: function () {}, errorCallback: function () {} });
+        micropip = pyodide.pyimport('micropip');
+      }
     } catch (e) {
-      flushAll();
-      setStatus('error', 'Stopped with an error');
-      failure(cleanPythonTraceback(e && e.message ? e.message : String(e)));
+      setStatus('error', 'Packages could not be installed');
+      failure('The package installer could not load. Check your connection and press Run again.');
+      return false;
     }
-  })();
+    var failed = [];
+    for (var i = 0; i < missing.length; i++) {
+      try {
+        await micropip.install(missing[i]);
+        installed[missing[i]] = true;
+      } catch (e) {
+        var reason = String(e && e.message ? e.message : e).trim().split('\\n').pop();
+        failed.push('  ' + missing[i] + ': ' + reason);
+      }
+    }
+    if (failed.length) {
+      setStatus('error', 'Some packages could not be installed');
+      failure(
+        'Could not install:\\n' + failed.join('\\n') +
+        '\\n\\nIn the browser you can use the packages Pyodide ships (numpy, pandas, matplotlib, scipy, ' +
+        'scikit-learn, …) and pure-Python packages from PyPI. Check the spelling in the Packages tab and Run again.'
+      );
+      return false;
+    }
+    try {
+      var versions = pyodide.runPython(
+        'import micropip as __cs_m\\n' +
+        '", ".join(f"{p.name} {p.version}" for p in __cs_m.list().values())'
+      );
+      var wanted = missing.map(function (p) { return p.split(/[<>=!~\\[;\\s]/)[0].toLowerCase().replace(/[_.]+/g, '-'); });
+      var shown = versions.split(', ').filter(function (entry) {
+        return wanted.indexOf(entry.split(' ')[0].toLowerCase().replace(/[_.]+/g, '-')) !== -1;
+      });
+      info('Installed ' + (shown.length ? shown.join(', ') : missing.join(', ')));
+    } catch (e) {
+      info('Installed ' + missing.join(', '));
+    }
+    return true;
+  }
+
+  // The namespace main.py last ran in; the Console evaluates there, like
+  // \`python -i\`.
+  var lastNamespace = null;
+  var running = false;
+  var queued = null;
+
+  async function run(code, requirements, isQuiet) {
+    running = true;
+    quiet = Boolean(isQuiet);
+    terminalEl.textContent = '';
+    terminalEl.hidden = true;
+    var started = Date.now();
+    try {
+      if (!pyodide) setStatus('loading', 'Loading Python…');
+      try {
+        await ensurePython();
+      } catch (e) {
+        setStatus('error', 'Python could not load');
+        failure('Python could not load (' + (e && e.message ? e.message : e) + '). Check your connection and press Run again.');
+        return;
+      }
+      if (!(await installPackages(requirements))) return;
+      pyodide.setStdout(stdout);
+      pyodide.setStderr(stderr);
+      if (lastNamespace) lastNamespace.destroy();
+      lastNamespace = pyodide.globals.get('dict')();
+      lastNamespace.set('__name__', '__main__');
+      setStatus('running', 'Running main.py…');
+      reportExecuting(true);
+      try {
+        await pyodide.runPythonAsync(code, { globals: lastNamespace, filename: 'main.py' });
+        flushAll();
+        setStatus('done', 'Finished in ' + ((Date.now() - started) / 1000).toFixed(1) + ' s');
+        if (!terminalEl.hasChildNodes()) toTerminal('muted', '(no output -- use print() to show something)');
+      } catch (e) {
+        flushAll();
+        setStatus('error', 'Stopped with an error');
+        failure(cleanPythonTraceback(e && e.message ? e.message : String(e)));
+      }
+    } finally {
+      running = false;
+      quiet = false;
+      reportExecuting(false);
+      if (queued) {
+        var next = queued;
+        queued = null;
+        run(next.code, next.requirements, next.quiet);
+      }
+    }
+  }
+
+  var replQueue = Promise.resolve();
+  window.__csRepl = function (code) {
+    if (!lastNamespace) {
+      parent.postMessage({ type: 'runtime-error', message: 'Press Run first -- the Python console starts when main.py runs.' }, '*');
+      return;
+    }
+    replQueue = replQueue.then(async function () {
+      try {
+        pyodide.globals.set('__cs_src', code);
+        pyodide.globals.set('__cs_ns', lastNamespace);
+        var shown = await pyodide.runPythonAsync(
+          'from pyodide.code import eval_code_async as __cs_eval\\n' +
+          '__cs_value = await __cs_eval(__cs_src, __cs_ns, filename="<console>")\\n' +
+          'None if __cs_value is None else repr(__cs_value)'
+        );
+        flushAll();
+        if (shown !== undefined && shown !== null) {
+          parent.postMessage({ type: 'console', level: 'result', args: [shown] }, '*');
+        }
+      } catch (e) {
+        flushAll();
+        parent.postMessage({ type: 'console', level: 'error', args: [cleanPythonTraceback(e && e.message ? e.message : String(e))] }, '*');
+      }
+    });
+  };
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== parent || !event.data || event.data.type !== 'python-run') return;
+    var request = { code: String(event.data.code || ''), requirements: String(event.data.requirements || ''), quiet: Boolean(event.data.quiet) };
+    // Still loading Python or installing packages: run the latest code next.
+    if (running) queued = request;
+    else run(request.code, request.requirements, request.quiet);
+  });
+
+  // Start loading straight away, so the first Run doesn't wait for it.
+  ensurePython().catch(function () {});
+  if (config.code.trim()) run(config.code, config.requirements, false);
 })();
 `;
 
 /**
  * The sandbox document for a Python room: a status line and a terminal view
- * (what the Output pane shows), plus PYTHON_RUNNER_SCRIPT, which loads
- * Pyodide, installs the Packages tab's requirements and runs main.py. With no
- * code (a room before its first Run) nothing is downloaded.
+ * (what the Output pane shows), plus PYTHON_RUNNER_SCRIPT. Pyodide starts
+ * loading immediately. With code (published pages, Review, the browser
+ * tests) it also runs it straight away; without (a room's warm runtime) it
+ * waits for `python-run` messages.
  */
 export function buildPythonSandboxDocument(code: string, requirements: string): string {
   const config = JSON.stringify({ code, requirements, indexURL: PYODIDE_INDEX_URL }).replace(/<\/script/gi, '<\\/script');
-  const loader = code.trim() ? `<script src="${PYODIDE_INDEX_URL}pyodide.js" crossorigin="anonymous"></script>` : '';
+  const loader = `<script src="${PYODIDE_INDEX_URL}pyodide.js" crossorigin="anonymous"></script>`;
   return `<!DOCTYPE html>
 <html>
   <head>

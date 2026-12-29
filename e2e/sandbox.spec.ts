@@ -128,3 +128,31 @@ test.describe('Python sandbox', () => {
     });
   }
 });
+
+// A Python room keeps one interpreter warm and sends each Run as a message.
+test.describe('Python warm runtime', () => {
+  test.describe.configure({ timeout: 120_000 });
+  test('reruns are fast, start from a fresh namespace, and reuse installed packages', async ({ page }) => {
+    const frame = await mountSandbox(page, buildPythonSandboxDocument('', ''), { name: 'warm', logs: [] });
+    const runAndWait = async (code: string, requirements: string, marker: string) => {
+      const started = Date.now();
+      await page.evaluate(({ code, requirements }) => {
+        (document.getElementById('output') as HTMLIFrameElement).contentWindow!.postMessage({ type: 'python-run', code, requirements }, '*');
+      }, { code, requirements });
+      await expect.poll(async () => (await relayed(page)).logs.concat((await relayed(page)).errors).some((l) => l.includes(marker)), { timeout: 90_000 }).toBe(true);
+      await expect(frame.locator('#__cs_status')).toHaveAttribute('data-state', /^(done|error)$/);
+      return Date.now() - started;
+    };
+    await runAndWait('import numpy as np\nx = 1\nprint("first", np.arange(3).sum())', 'numpy', 'first 3');
+    const second = await runAndWait('import numpy as np\nprint("second", np.arange(4).sum())\nprint(x)', 'numpy', "name 'x' is not defined");
+    const { logs, errors } = await relayed(page);
+    expect(logs).toEqual(['first 3', 'second 6']);
+    expect(errors.some((e) => e.includes("NameError: name 'x' is not defined"))).toBe(true);
+    // numpy was installed once, not again on the second run.
+    const infos = (await page.evaluate(() => (window as unknown as { __relayed: Relayed[] }).__relayed))
+      .filter((m) => m.type === 'console' && m.level === 'info')
+      .map((m) => (m as { args: unknown[] }).args.join(' '));
+    expect(infos.filter((i) => i.startsWith('Installing'))).toHaveLength(1);
+    expect(second).toBeLessThan(1500);
+  });
+});

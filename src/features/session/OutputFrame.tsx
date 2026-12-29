@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SANDBOX_PERMISSIONS, buildPythonSandboxDocument, buildReactSandboxDocument, buildSandboxDocument } from '../../lib/sandbox';
 
 type Props =
@@ -28,6 +28,101 @@ type Props =
 // re-running on every keystroke the way reassigning `srcDoc` alone would
 // not reliably do across browsers.
 export default function OutputFrame(props: Props) {
+  return props.sessionType === 'python' ? <PythonOutputFrame {...props} /> : <PageOutputFrame {...props} />;
+}
+
+type PythonProps = Extract<Props, { sessionType: 'python' }>;
+type PageProps = Exclude<Props, PythonProps>;
+
+// A Python room keeps one warm interpreter (see PYTHON_RUNNER_SCRIPT): the
+// frame loads Pyodide as soon as it mounts, and each Run is posted to it as a
+// `python-run` message instead of rebuilding the document. The frame is
+// replaced (`generation`) only when a Run arrives while user code is still
+// executing -- a loop that never yields can't be stopped any other way.
+// A frame that mounts after a Run (moving between the off-screen mount and
+// the visible Output pane) replays that run quietly, into its own terminal
+// only, so the Output pane shows the result without doubling the Console.
+function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady }: PythonProps) {
+  // The code a Run sends: whatever is current at that moment (this effect
+  // is declared before the Run effect below, so it has already updated).
+  const latest = useRef({ pythonCode, pythonPackages });
+  useEffect(() => {
+    latest.current = { pythonCode, pythonPackages };
+  }, [pythonCode, pythonPackages]);
+  const onWindowReadyRef = useRef(onWindowReady);
+  useEffect(() => {
+    onWindowReadyRef.current = onWindowReady;
+  }, [onWindowReady]);
+
+  const [generation, setGeneration] = useState(0);
+  const srcDoc = useMemo(() => buildPythonSandboxDocument('', ''), []);
+  const frameWindowRef = useRef<Window | null>(null);
+  const executingRef = useRef(false);
+  // A run waiting for the frame to load: 'loud' (a real Run) or 'quiet' (replay).
+  const pendingRef = useRef<'loud' | 'quiet' | null>(runToken > 0 ? 'quiet' : null);
+
+  const post = useCallback((mode: 'loud' | 'quiet') => {
+    const win = frameWindowRef.current;
+    if (!win) {
+      pendingRef.current = mode;
+      return;
+    }
+    win.postMessage(
+      { type: 'python-run', code: latest.current.pythonCode, requirements: latest.current.pythonPackages, quiet: mode === 'quiet' },
+      '*',
+    );
+  }, []);
+
+  useEffect(() => {
+    function handleMessage(event: MessageEvent) {
+      if (event.source !== frameWindowRef.current || event.data?.type !== 'python-state') return;
+      executingRef.current = Boolean(event.data.executing);
+    }
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  const firstRunToken = useRef(runToken);
+  useEffect(() => {
+    if (runToken === 0 || runToken === firstRunToken.current) return;
+    if (executingRef.current) {
+      executingRef.current = false;
+      pendingRef.current = 'loud';
+      frameWindowRef.current = null;
+      onWindowReadyRef.current(null);
+      setGeneration((g) => g + 1);
+      return;
+    }
+    post('loud');
+  }, [runToken, post]);
+
+  useEffect(
+    () => () => {
+      onWindowReadyRef.current(null);
+      frameWindowRef.current = null;
+    },
+    [],
+  );
+
+  return (
+    <iframe
+      key={generation}
+      title="Output"
+      srcDoc={srcDoc}
+      sandbox={SANDBOX_PERMISSIONS}
+      style={{ width: '100%', height: '100%', border: 0 }}
+      onLoad={(e) => {
+        frameWindowRef.current = e.currentTarget.contentWindow;
+        onWindowReady(e.currentTarget.contentWindow);
+        const pending = pendingRef.current;
+        pendingRef.current = null;
+        if (pending) post(pending);
+      }}
+    />
+  );
+}
+
+function PageOutputFrame(props: PageProps) {
   const { runToken, onWindowReady } = props;
 
   // Read only at the moment of a Run, never as a reactive dependency: this
@@ -46,11 +141,6 @@ export default function OutputFrame(props: Props) {
 
   const srcDoc = useMemo(() => {
     const current = latestContentRef.current;
-    if (current.sessionType === 'python') {
-      // Before the first Run: no code, so nothing (not even Pyodide) loads.
-      if (runToken === 0) return buildPythonSandboxDocument('', '');
-      return buildPythonSandboxDocument(current.pythonCode, current.pythonPackages);
-    }
     if (current.sessionType === 'react') {
       // Before the first Run, show an empty (but still bridge-scripted, so
       // Run/REPL work immediately) document rather than auto-running on load.
@@ -85,8 +175,7 @@ export default function OutputFrame(props: Props) {
   // explicit Run, so this effect is skipped entirely for `sessionType ===
   // 'react'` -- it never posts an 'update' message.
   const frameWindowRef = useRef<Window | null>(null);
-  // Python rooms, like React ones, only change on Run.
-  const isWeb = props.sessionType !== 'react' && props.sessionType !== 'python';
+  const isWeb = props.sessionType !== 'react';
   const html = isWeb ? props.html : undefined;
   const css = isWeb ? props.css : undefined;
   useEffect(() => {
