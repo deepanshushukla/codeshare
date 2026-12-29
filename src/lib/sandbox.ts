@@ -1,3 +1,4 @@
+import { pythonEngine } from './pythonEngine';
 import { PLOT_BACKEND_DIR, PLOT_BACKEND_MODULE, PLOT_BACKEND_SOURCE, PLOT_RESET, PLOT_SETUP, PLOT_SHOW_REMAINING } from './pythonPlots';
 // Builds the HTML document rendered inside the sandboxed output <iframe>.
 //
@@ -562,321 +563,342 @@ export function cleanPythonTraceback(text: string): string {
   return kept.join('\n');
 }
 
+// The Python engine (pythonEngine.ts) normally runs in a Web Worker started
+// from this document. The worker is a module worker from a data: URL -- in
+// the sandbox's opaque origin a blob: module worker won't start, and Pyodide
+// refuses classic workers. It sends output in batches (a loop printing
+// millions of lines can't flood the page), asks this document for input()
+// answers, and is simply terminated by Stop.
+const PYTHON_WORKER_SOURCE = `
+var parseRequirements = ${parseRequirements.toString()};
+var cleanPythonTraceback = ${cleanPythonTraceback.toString()};
+var pythonEngine = ${pythonEngine.toString()};
+var config = null;
+var engine = null;
+var pendingAsk = null;
+var batch = [];
+var dropped = 0;
+var lastPost = 0;
+var flushTimer = null;
+// At most this many lines per batch; the rest of a flood is only counted.
+var BATCH_LINES = 200;
+function flushBatch() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  if (batch.length || dropped) postMessage({ kind: 'lines', lines: batch, dropped: dropped });
+  batch = [];
+  dropped = 0;
+  lastPost = Date.now();
+}
+function queueLine(stream, text) {
+  if (batch.length < BATCH_LINES) batch.push([stream, text]);
+  else dropped++;
+  // A busy loop never yields to timers, so check the clock on every line;
+  // the timer covers a program that prints and then pauses.
+  if (Date.now() - lastPost > 50) flushBatch();
+  else if (!flushTimer) flushTimer = setTimeout(flushBatch, 50);
+}
+function send(kind, extra) {
+  flushBatch();
+  var message = extra || {};
+  message.kind = kind;
+  postMessage(message);
+}
+var io = {
+  out: function (t) { queueLine('out', t); },
+  err: function (t) { queueLine('err', t); },
+  info: function (t) { send('info', { text: t }); },
+  failure: function (t) { send('failure', { text: t }); },
+  plot: function (b, s) { send('plot', { base64: b, scale: s }); },
+  status: function (state, text) { send('status', { state: state, text: text }); },
+  state: function (s) { send('state', { state: s }); },
+  replResult: function (t) { send('replResult', { text: t }); },
+  replError: function (t) { send('replError', { text: t }); },
+  ask: function (question) {
+    return new Promise(function (resolve) {
+      pendingAsk = resolve;
+      send('ask', { question: question });
+    });
+  },
+};
+self.onmessage = function (event) {
+  var d = event.data || {};
+  if (d.kind === 'init') {
+    config = d.config;
+    config.loadPyodide = function () {
+      return import(config.indexURL + 'pyodide.mjs').then(function (m) { return m.loadPyodide; });
+    };
+    engine = pythonEngine(io, config, { parseRequirements: parseRequirements, cleanPythonTraceback: cleanPythonTraceback });
+    engine.warm().then(function () { send('ready'); }, function (e) { send('loadFailed', { text: String(e && e.message ? e.message : e) }); });
+  } else if (d.kind === 'run') {
+    engine.run(d.code, d.requirements);
+  } else if (d.kind === 'repl') {
+    engine.repl(d.code);
+  } else if (d.kind === 'answer' && pendingAsk) {
+    var resolve = pendingAsk;
+    pendingAsk = null;
+    resolve(d.answer);
+  }
+};
+`;
+
 // Runs inside the sandboxed iframe, after BRIDGE_SCRIPT (so console.* already
 // relays to the Console panel). Everything the program prints goes to two
 // places: the Console (with the Python REPL) and a terminal view in the
-// Output pane -- which is also what the published page and the exported HTML
-// file show, since those have no Console panel.
+// Output pane -- which is also what the published page shows.
 //
-// The interpreter is warm: Pyodide starts loading as soon as the document
-// does (before anyone presses Run), and stays loaded across runs. A Run is a
-// `{ type: 'python-run', code, requirements }` message from the parent; each
-// one gets a fresh `__main__` namespace (so it behaves like `python main.py`),
-// and packages are installed once and reused. While a run is in progress the
-// runtime reports `{ type: 'python-state', executing: true }` while user code
-// runs, so a Run then replaces the whole frame instead (a stuck loop can't be
-// interrupted from here); a Run during loading/installing just queues. `quiet` runs (a replay into a freshly mounted Output pane) write only
-// to the terminal, never to the Console, so nothing is shown twice there.
+// The interpreter is warm: a worker starts loading Pyodide as soon as this
+// document loads. A Run is a `{ type: 'python-run', code, requirements }`
+// message; each run gets a fresh __main__ namespace and packages install
+// once. The document reports `{ type: 'python-state', state, engine }`:
+// 'preparing' (loading/installing), 'executing', 'idle'. A Run while a worker
+// program executes restarts the worker; `{ type: 'python-stop' }` terminates
+// it. A program on the 'page' engine (see needsPage) can't be interrupted
+// from here at all -- the parent replaces the whole frame instead. `quiet`
+// runs (a replay into a freshly mounted frame) write only to the terminal.
 const PYTHON_RUNNER_SCRIPT = `
 (function () {
   var parseRequirements = ${parseRequirements.toString()};
   var cleanPythonTraceback = ${cleanPythonTraceback.toString()};
+  var pythonEngine = ${pythonEngine.toString()};
   var config = window.__csPython;
+  var helpers = { parseRequirements: parseRequirements, cleanPythonTraceback: cleanPythonTraceback };
   var statusEl = document.getElementById('__cs_status');
   var terminalEl = document.getElementById('__cs_terminal');
-  var quiet = false;
+  var MAX_TERMINAL_ITEMS = 2000;
 
+  // --- What the user sees -------------------------------------------------
+  var quiet = false;
+  var wroteOutput = false;
+  var plotCount = 0;
   function setStatus(state, text) {
     statusEl.setAttribute('data-state', state);
     statusEl.textContent = text;
   }
-  function toTerminal(kind, text) {
+  function toTerminal(node) {
+    terminalEl.appendChild(node);
+    while (terminalEl.childNodes.length > MAX_TERMINAL_ITEMS) terminalEl.removeChild(terminalEl.firstChild);
+    terminalEl.hidden = false;
+  }
+  function terminalLine(kind, text) {
     var span = document.createElement('span');
     span.className = kind;
     span.textContent = text + '\\n';
-    terminalEl.appendChild(span);
-    terminalEl.hidden = false;
+    toTerminal(span);
   }
-  function out(text) { if (!quiet) console.log(text); toTerminal('out', text); }
-  function err(text) { if (!quiet) console.warn(text); toTerminal('err', text); }
-  function info(text) { if (!quiet) console.info(text); }
-  function failure(text) {
-    if (!quiet) parent.postMessage({ type: 'runtime-error', message: text }, '*');
-    toTerminal('err', text);
-  }
-  // 'preparing' (loading Python / installing packages), 'executing' (user
-  // code) or 'idle'. The parent shows Stop while not idle, and a Run during
-  // 'executing' replaces the frame -- that loop may never end.
-  function reportState(state) {
-    parent.postMessage({ type: 'python-state', state: state, executing: state === 'executing' }, '*');
-  }
-
-  // stdout/stderr arrive as raw bytes; lines are relayed whole so print()
-  // maps to one Console row. A partial line (input()'s prompt, or
-  // print(..., end='')) waits for the newline, or for the end of the run.
-  function lineWriter(emit) {
-    var decoder = new TextDecoder();
-    var pending = '';
-    return {
-      write: function (buffer) {
-        pending += decoder.decode(buffer, { stream: true });
-        var nl;
-        while ((nl = pending.indexOf('\\n')) !== -1) {
-          emit(pending.slice(0, nl));
-          pending = pending.slice(nl + 1);
-        }
-        return buffer.length;
-      },
-      takePending: function () { var p = pending; pending = ''; return p; },
-      flush: function () { if (pending) emit(this.takePending()); },
-    };
-  }
-  var stdout = lineWriter(out);
-  var stderr = lineWriter(err);
-
-  // Called from the matplotlib backend with each figure as a base64 PNG
-  // rendered at "scale" times the size; shown at 1x so it stays sharp.
-  var plotCount = 0;
-  window.__csPlot = function (base64, scale) {
-    stdout.flush();
-    stderr.flush();
-    plotCount++;
-    var img = document.createElement('img');
-    img.className = 'plot';
-    img.alt = 'Plot ' + plotCount;
-    img.onload = function () { img.style.width = img.naturalWidth / (scale || 1) + 'px'; };
-    img.src = 'data:image/png;base64,' + base64;
-    terminalEl.appendChild(img);
-    terminalEl.hidden = false;
-    if (!quiet) console.info('Plot ' + plotCount + ' is in the Output tab.');
-    parent.postMessage({ type: 'python-plot', quiet: quiet }, '*');
+  var sink = {
+    out: function (t) { wroteOutput = true; if (!quiet) console.log(t); terminalLine('out', t); },
+    err: function (t) { wroteOutput = true; if (!quiet) console.warn(t); terminalLine('err', t); },
+    info: function (t) { if (!quiet) console.info(t); },
+    failure: function (t) {
+      wroteOutput = true;
+      if (!quiet) parent.postMessage({ type: 'runtime-error', message: t }, '*');
+      terminalLine('err', t);
+    },
+    dropped: function (n) {
+      var text = '… ' + n + ' more line' + (n === 1 ? '' : 's') + ' not shown';
+      if (!quiet) console.info(text);
+      terminalLine('muted', text);
+    },
+    plot: function (base64, scale) {
+      wroteOutput = true;
+      plotCount++;
+      var img = document.createElement('img');
+      img.className = 'plot';
+      img.alt = 'Plot ' + plotCount;
+      img.onload = function () { img.style.width = img.naturalWidth / (scale || 1) + 'px'; };
+      img.src = 'data:image/png;base64,' + base64;
+      toTerminal(img);
+      if (!quiet) console.info('Plot ' + plotCount + ' is in the Output tab.');
+      parent.postMessage({ type: 'python-plot', quiet: quiet }, '*');
+    },
+    status: function (state, text) {
+      setStatus(state, text);
+      if (state === 'done' && !wroteOutput) terminalLine('muted', '(no output -- use print() to show something)');
+    },
+    state: function (s) { onEngineState(s); },
+    replResult: function (t) { parent.postMessage({ type: 'console', level: 'result', args: [t] }, '*'); },
+    replError: function (t) { parent.postMessage({ type: 'console', level: 'error', args: [t] }, '*'); },
+    askSync: function (question) { return window.prompt(question); },
   };
-  function runQuietly(code) {
+
+  // --- Engines ------------------------------------------------------------
+  // 'worker' unless the program needs this document's own thread: the js
+  // module (document, window) only exists here, and a blocking input() in a
+  // worker needs JS Promise Integration (Chrome has it; Safari/Firefox don't yet).
+  var jspi = typeof WebAssembly !== 'undefined' && typeof WebAssembly.Suspending === 'function';
+  var workerBroken = typeof Worker === 'undefined';
+  function needsPage(code) {
+    return workerBroken || /\\b(from\\s+js\\s+import|import\\s+js\\b)/.test(code) || (!jspi && /\\binput\\s*\\(/.test(code));
+  }
+  var engineConfig = {
+    indexURL: config.indexURL,
+    plots: config.plots,
+    inputMode: jspi ? 'jspi' : 'prompt',
+  };
+
+  var worker = null;
+  var workerRun = null; // the request a not-yet-confirmed worker is running
+  var workerReady = false;
+  function startWorker() {
+    workerReady = false;
     try {
-      pyodide.runPython(code);
+      var url = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(config.workerSource);
+      worker = new Worker(url, { type: 'module' });
     } catch (e) {
-      // Best effort: a figure that can't render shouldn't hide the program's result.
+      workerBroken = true;
+      worker = null;
+      return;
     }
-  }
-  var silent = { batched: function () {} };
-
-  var pyodide = null;
-  var loading = null;
-  function ensurePython() {
-    if (!loading) {
-      loading = loadPyodide({ indexURL: config.indexURL, stdout: function () {}, stderr: function () {} }).then(function (py) {
-        pyodide = py;
-        // matplotlib: plt.show() draws into the Output pane (see pythonPlots.ts).
-        try {
-          py.FS.mkdirTree(config.plots.dir);
-          py.FS.writeFile(config.plots.dir + '/' + config.plots.module + '.py', config.plots.source);
-          py.runPython(config.plots.setup);
-        } catch (e) {
-          // Plots won't render, but everything else still works.
-        }
-        // Line-buffered like a terminal: by default Python holds output in an
-        // 8 KB block when it isn't writing to a tty, so a program stuck in a
-        // loop showed none of what it printed before (or inside) the loop.
-        try {
-          py.runPython('import sys\\nsys.stdout.reconfigure(line_buffering=True)\\nsys.stderr.reconfigure(line_buffering=True)');
-        } catch (e) {
-          // Output still arrives, just at the end of the run.
-        }
-        // input(): the prompt text is whatever was printed without a newline.
-        py.setStdin({
-          stdin: function () {
-            var question = stdout.takePending();
-            var answer = window.prompt(question || 'input()');
-            if (answer === null) return null;
-            out(question + answer);
-            return answer + '\\n';
-          },
-        });
-        return py;
-      });
-      // A failed load is retried on the next Run rather than cached.
-      loading.catch(function () { loading = null; });
-    }
-    return loading;
-  }
-
-  // Python buffers a line printed without a newline; push it out to the
-  // writers above so it shows before "Finished" (or the error).
-  function flushAll() {
-    try {
-      pyodide.runPython('import sys\\nsys.stdout.flush()\\nsys.stderr.flush()');
-    } catch (e) {
-      // Nothing useful to do if the streams are gone.
-    }
-    stdout.flush();
-    stderr.flush();
-  }
-
-  var installed = {};
-  var micropip = null;
-  async function installPackages(requirements) {
-    var reqs = parseRequirements(requirements);
-    reqs.skipped.forEach(function (line) {
-      err('Skipped "' + line + '" in requirements.txt: pip options don\\'t apply in the browser.');
-    });
-    var missing = reqs.packages.filter(function (p) { return !installed[p]; });
-    if (!missing.length) return true;
-    setStatus('installing', 'Installing ' + missing.join(', ') + '…');
-    info('Installing ' + missing.join(', ') + '…');
-    // micropip prints "Loading numpy" / "Loaded numpy" to stdout; that's
-    // installer chatter, not the program's output.
-    pyodide.setStdout(silent);
-    pyodide.setStderr(silent);
-    try {
-      if (!micropip) {
-        await pyodide.loadPackage('micropip', { messageCallback: function () {}, errorCallback: function () {} });
-        micropip = pyodide.pyimport('micropip');
+    var w = worker;
+    w.onmessage = function (event) {
+      if (w !== worker) return; // a terminated worker's last words
+      var d = event.data || {};
+      if (d.kind === 'lines') {
+        for (var i = 0; i < d.lines.length; i++) sink[d.lines[i][0]](d.lines[i][1]);
+        if (d.dropped) sink.dropped(d.dropped);
+      } else if (d.kind === 'ready') {
+        workerReady = true;
+      } else if (d.kind === 'loadFailed') {
+        // Network trouble loading Pyodide: the run itself reports it.
+      } else if (d.kind === 'info') sink.info(d.text);
+      else if (d.kind === 'failure') sink.failure(d.text);
+      else if (d.kind === 'plot') sink.plot(d.base64, d.scale);
+      else if (d.kind === 'status') sink.status(d.state, d.text);
+      else if (d.kind === 'state') sink.state(d.state);
+      else if (d.kind === 'replResult') sink.replResult(d.text);
+      else if (d.kind === 'replError') sink.replError(d.text);
+      else if (d.kind === 'ask') {
+        var answer = window.prompt(d.question || 'input()');
+        w.postMessage({ kind: 'answer', answer: answer });
       }
-    } catch (e) {
-      setStatus('error', 'Packages could not be installed');
-      failure('The package installer could not load. Check your connection and press Run again.');
-      return false;
-    }
-    var failed = [];
-    for (var i = 0; i < missing.length; i++) {
-      try {
-        await micropip.install(missing[i]);
-        installed[missing[i]] = true;
-      } catch (e) {
-        var reason = String(e && e.message ? e.message : e).trim().split('\\n').pop();
-        failed.push('  ' + missing[i] + ': ' + reason);
+    };
+    w.onerror = function (event) {
+      if (w !== worker) return;
+      // The worker itself failed to start (not a Python error, which the
+      // engine reports): run on this document from now on.
+      if (event && event.preventDefault) event.preventDefault();
+      workerBroken = true;
+      worker = null;
+      if (workerRun && active === 'worker') {
+        var request = workerRun;
+        workerRun = null;
+        engineState = 'idle';
+        startRun(request);
       }
-    }
-    if (failed.length) {
-      setStatus('error', 'Some packages could not be installed');
-      failure(
-        'Could not install:\\n' + failed.join('\\n') +
-        '\\n\\nIn the browser you can use the packages Pyodide ships (numpy, pandas, matplotlib, scipy, ' +
-        'scikit-learn, …) and pure-Python packages from PyPI. Check the spelling in the Packages tab and Run again.'
-      );
-      return false;
-    }
-    try {
-      var versions = pyodide.runPython(
-        'import micropip as __cs_m\\n' +
-        '", ".join(f"{p.name} {p.version}" for p in __cs_m.list().values())'
-      );
-      var wanted = missing.map(function (p) { return p.split(/[<>=!~\\[;\\s]/)[0].toLowerCase().replace(/[_.]+/g, '-'); });
-      var shown = versions.split(', ').filter(function (entry) {
-        return wanted.indexOf(entry.split(' ')[0].toLowerCase().replace(/[_.]+/g, '-')) !== -1;
-      });
-      info('Installed ' + (shown.length ? shown.join(', ') : missing.join(', ')));
-    } catch (e) {
-      info('Installed ' + missing.join(', '));
-    }
-    return true;
+    };
+    w.postMessage({ kind: 'init', config: engineConfig });
+  }
+  function restartWorker() {
+    if (worker) worker.terminate();
+    worker = null;
+    workerRun = null;
+    startWorker();
   }
 
-  // The namespace main.py last ran in; the Console evaluates there, like
-  // \`python -i\`.
-  var lastNamespace = null;
-  var running = false;
+  var pageEngine = null;
+  function getPageEngine() {
+    if (!pageEngine) {
+      var pageConfig = {
+        indexURL: config.indexURL,
+        plots: config.plots,
+        inputMode: 'prompt',
+        loadPyodide: function () {
+          return import(config.indexURL + 'pyodide.mjs').then(function (m) { return m.loadPyodide; });
+        },
+      };
+      pageEngine = pythonEngine(sink, pageConfig, helpers);
+    }
+    return pageEngine;
+  }
+
+  // --- Runs ---------------------------------------------------------------
+  var active = null; // engine of the current/last run: 'worker' | 'page'
+  var engineState = 'idle';
   var queued = null;
-
-  async function run(code, requirements, isQuiet) {
-    running = true;
-    quiet = Boolean(isQuiet);
-    reportState('preparing');
-    terminalEl.textContent = '';
-    terminalEl.hidden = true;
-    var started = Date.now();
-    try {
-      if (!pyodide) setStatus('loading', 'Loading Python…');
-      try {
-        await ensurePython();
-      } catch (e) {
-        setStatus('error', 'Python could not load');
-        failure('Python could not load (' + (e && e.message ? e.message : e) + '). Check your connection and press Run again.');
-        return;
-      }
-      if (!(await installPackages(requirements))) return;
-      pyodide.setStdout(stdout);
-      pyodide.setStderr(stderr);
-      if (lastNamespace) lastNamespace.destroy();
-      lastNamespace = pyodide.globals.get('dict')();
-      lastNamespace.set('__name__', '__main__');
-      plotCount = 0;
-      runQuietly(config.plots.reset);
-      setStatus('running', 'Running main.py…');
-      reportState('executing');
-      try {
-        await pyodide.runPythonAsync(code, { globals: lastNamespace, filename: 'main.py' });
-        runQuietly(config.plots.showRemaining);
-        flushAll();
-        setStatus('done', 'Finished in ' + ((Date.now() - started) / 1000).toFixed(1) + ' s');
-        if (!terminalEl.hasChildNodes()) toTerminal('muted', '(no output -- use print() to show something)');
-      } catch (e) {
-        flushAll();
-        // Figures drawn before the error still show, after the traceback.
-        var traceback = cleanPythonTraceback(e && e.message ? e.message : String(e));
-        setStatus('error', 'Stopped with an error');
-        failure(traceback);
-        runQuietly(config.plots.showRemaining);
-      }
-    } finally {
-      running = false;
+  function report() {
+    parent.postMessage({ type: 'python-state', state: engineState, executing: engineState === 'executing', engine: active }, '*');
+  }
+  function onEngineState(s) {
+    engineState = s;
+    report();
+    if (s === 'idle') {
+      workerRun = null;
       quiet = false;
-      reportState('idle');
       if (queued) {
         var next = queued;
         queued = null;
-        run(next.code, next.requirements, next.quiet);
+        startRun(next);
       }
     }
   }
-
-  var replQueue = Promise.resolve();
-  window.__csRepl = function (code) {
-    if (!lastNamespace) {
-      parent.postMessage({ type: 'runtime-error', message: 'Press Run first -- the Python console starts when main.py runs.' }, '*');
+  function startRun(request) {
+    quiet = Boolean(request.quiet);
+    wroteOutput = false;
+    plotCount = 0;
+    terminalEl.textContent = '';
+    terminalEl.hidden = true;
+    if (needsPage(request.code)) {
+      active = 'page';
+      getPageEngine().run(request.code, request.requirements);
       return;
     }
-    replQueue = replQueue.then(async function () {
-      try {
-        pyodide.globals.set('__cs_src', code);
-        pyodide.globals.set('__cs_ns', lastNamespace);
-        var shown = await pyodide.runPythonAsync(
-          'from pyodide.code import eval_code_async as __cs_eval\\n' +
-          '__cs_value = await __cs_eval(__cs_src, __cs_ns, filename="<console>")\\n' +
-          'None if __cs_value is None else repr(__cs_value)'
-        );
-        flushAll();
-        if (shown !== undefined && shown !== null) {
-          parent.postMessage({ type: 'console', level: 'result', args: [shown] }, '*');
-        }
-      } catch (e) {
-        flushAll();
-        parent.postMessage({ type: 'console', level: 'error', args: [cleanPythonTraceback(e && e.message ? e.message : String(e))] }, '*');
-      }
-    });
+    active = 'worker';
+    if (!worker) startWorker();
+    if (workerBroken) {
+      active = 'page';
+      getPageEngine().run(request.code, request.requirements);
+      return;
+    }
+    workerRun = request;
+    if (!workerReady) setStatus('loading', 'Loading Python…');
+    worker.postMessage({ kind: 'run', code: request.code, requirements: request.requirements });
+  }
+  function stopWorker(notice) {
+    restartWorker();
+    engineState = 'idle';
+    quiet = false;
+    queued = null;
+    report();
+    if (notice) {
+      setStatus('stopped', 'Stopped');
+      console.info('Stopped main.py.');
+    }
+  }
+
+  window.__csRepl = function (code) {
+    if (active === 'page') getPageEngine().repl(code);
+    else if (active === 'worker' && worker) worker.postMessage({ kind: 'repl', code: code });
+    else sink.replError('Press Run first -- the Python console starts when main.py runs.');
   };
 
   window.addEventListener('message', function (event) {
     if (event.source !== parent || !event.data) return;
-    // This frame replaced one whose program the user stopped.
-    if (event.data.type === 'python-stopped') {
-      setStatus('stopped', 'Stopped');
-      console.info('Stopped main.py. Press Run to start it again.');
-      // A loop that never pauses can't hand anything back until it ends, so
-      // whatever it printed was lost with the frame. Say how to see it live.
-      console.info('Tip: a long loop shows its output as it goes if it pauses with "await asyncio.sleep(0.1)" (time.sleep does not pause in the browser).');
+    var d = event.data;
+    if (d.type === 'python-stop') {
+      if (active === 'worker' && engineState !== 'idle') stopWorker(true);
       return;
     }
-    if (event.data.type !== 'python-run') return;
-    var request = { code: String(event.data.code || ''), requirements: String(event.data.requirements || ''), quiet: Boolean(event.data.quiet) };
+    // This frame replaced one whose (page-engine) program the user stopped.
+    if (d.type === 'python-stopped') {
+      setStatus('stopped', 'Stopped');
+      console.info('Stopped main.py. Press Run to start it again.');
+      return;
+    }
+    if (d.type !== 'python-run') return;
+    var request = { code: String(d.code || ''), requirements: String(d.requirements || ''), quiet: Boolean(d.quiet) };
+    if (engineState === 'idle') startRun(request);
+    // A worker program that's still running is restarted with the new code.
+    else if (engineState === 'executing' && active === 'worker') {
+      stopWorker(false);
+      startRun(request);
+    }
     // Still loading Python or installing packages: run the latest code next.
-    if (running) queued = request;
-    else run(request.code, request.requirements, request.quiet);
+    else queued = request;
   });
 
   // Start loading straight away, so the first Run doesn't wait for it.
-  ensurePython().catch(function () {});
-  if (config.code.trim()) run(config.code, config.requirements, false);
+  startWorker();
+  if (config.code.trim()) startRun({ code: config.code, requirements: config.requirements, quiet: false });
 })();
 `;
 
@@ -896,8 +918,7 @@ export function buildPythonSandboxDocument(code: string, requirements: string): 
     reset: PLOT_RESET,
     showRemaining: PLOT_SHOW_REMAINING,
   };
-  const config = JSON.stringify({ code, requirements, indexURL: PYODIDE_INDEX_URL, plots }).replace(/<\/script/gi, '<\\/script');
-  const loader = `<script src="${PYODIDE_INDEX_URL}pyodide.js" crossorigin="anonymous"></script>`;
+  const config = JSON.stringify({ code, requirements, indexURL: PYODIDE_INDEX_URL, plots, workerSource: PYTHON_WORKER_SOURCE }).replace(/<\/script/gi, '<\\/script');
   return `<!DOCTYPE html>
 <html>
   <head>
@@ -914,7 +935,6 @@ export function buildPythonSandboxDocument(code: string, requirements: string): 
       #__cs_terminal .muted { opacity: 0.6; }
       #__cs_terminal img.plot { display: block; max-width: 100%; height: auto; margin: 8px 0; }
     </style>
-    ${loader}
   </head>
   <body>
     <div id="__cs_status" aria-live="polite"></div>

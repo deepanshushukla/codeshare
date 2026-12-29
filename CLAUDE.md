@@ -122,8 +122,16 @@ shipped with a green Vitest suite). The guard is `src/test/snippetCorpus.ts`:
 - `PythonSessionWorkspace` (tabs: main.py, Packages, Console, Output) mirrors
   `ReactSessionWorkspace`. Fields: `python_code`, `python_packages`
   (migration 0014; `save_session`/`publish_session`/`get_published` carry them).
+- Python runs in a Web Worker started by the sandboxed iframe
+  (`PYTHON_WORKER_SOURCE`; a module worker from a `data:` URL -- `blob:` module
+  workers don't start in the opaque origin and Pyodide refuses classic ones).
+  The engine itself is `src/lib/pythonEngine.ts` (embedded via `.toString()`,
+  so it must stay self-contained). Stop = `worker.terminate()`; output streams
+  live in batches (floods capped); input() suspends via JS Promise Integration.
+  Programs using the `js` module, or input() without JSPI, run on the iframe's
+  own thread instead ('page' engine), where Stop replaces the frame.
 - `buildPythonSandboxDocument` in `src/lib/sandbox.ts` loads Pyodide
-  (`PYODIDE_VERSION`, jsDelivr) in the same sandboxed iframe, installs the
+  (`PYODIDE_VERSION`, jsDelivr) for that worker, installs the
   Packages tab with micropip (explicit only; nothing is auto-installed from
   imports), then runs main.py. stdout -> Console logs + the Output terminal,
   stderr -> warnings, tracebacks -> runtime errors (cleaned by

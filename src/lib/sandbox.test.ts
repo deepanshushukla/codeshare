@@ -408,13 +408,13 @@ describe('cleanPythonTraceback', () => {
 describe('buildPythonSandboxDocument', () => {
   test('starts loading Python even without code, so the first Run is fast', () => {
     const doc = buildPythonSandboxDocument('', 'numpy');
-    expect(doc).toContain('pyodide.js');
+    expect(doc).toContain('pyodide.mjs');
+    expect(doc).toContain('startWorker();');
     expect(doc).toContain('"code":""');
   });
 
   test('embeds code safely, even with a closing script tag in a string', () => {
     const doc = buildPythonSandboxDocument('print("</script><b>x</b>")', '');
-    expect(doc).toContain('pyodide.js');
     expect(doc).not.toContain('print("</script>');
   });
 });

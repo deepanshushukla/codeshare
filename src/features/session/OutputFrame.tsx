@@ -48,9 +48,12 @@ type PageProps = Exclude<Props, PythonProps>;
 
 // A Python room keeps one warm interpreter (see PYTHON_RUNNER_SCRIPT): the
 // frame loads Pyodide as soon as it mounts, and each Run is posted to it as a
-// `python-run` message instead of rebuilding the document. The frame is
-// replaced (`generation`) only when a Run arrives while user code is still
-// executing -- a loop that never yields can't be stopped any other way.
+// `python-run` message instead of rebuilding the document. Python normally
+// runs in a Web Worker the frame owns, which the frame stops and restarts
+// itself (`python-stop`, or a Run while executing). Only a program on the
+// frame's own thread (the 'page' engine: it uses the js module, or input()
+// without JS Promise Integration) can't be interrupted -- then the frame is
+// replaced (`generation`).
 // A frame that mounts after a Run (moving between the off-screen mount and
 // the visible Output pane) replays that run quietly, into its own terminal
 // only, so the Output pane shows the result without doubling the Console.
@@ -108,7 +111,9 @@ function PythonOutputFrame({
     function handleMessage(event: MessageEvent) {
       if (event.source !== frameWindowRef.current) return;
       if (event.data?.type === 'python-state') {
-        executingRef.current = Boolean(event.data.executing);
+        // Only a program on the frame's own thread ('page' engine) can block
+        // it; a worker program is stopped/restarted by the frame itself.
+        executingRef.current = Boolean(event.data.executing) && event.data.engine === 'page';
         onBusyChangeRef.current?.(event.data.state !== 'idle');
       }
       else if (event.data?.type === 'python-plot' && !event.data.quiet) onPlotRef.current?.();
@@ -138,7 +143,8 @@ function PythonOutputFrame({
   const firstStopToken = useRef(stopToken);
   useEffect(() => {
     if (stopToken === firstStopToken.current) return;
-    replaceFrame('stopped');
+    if (executingRef.current) replaceFrame('stopped');
+    else frameWindowRef.current?.postMessage({ type: 'python-stop' }, '*');
   }, [stopToken, replaceFrame]);
 
   useEffect(

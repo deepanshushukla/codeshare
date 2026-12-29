@@ -163,3 +163,54 @@ test.describe('Python warm runtime', () => {
     expect(second).toBeLessThan(1500);
   });
 });
+
+// Python runs in a Web Worker: a busy program can't block the frame, its
+// output streams live, and Stop terminates the worker.
+test.describe('Python worker', () => {
+  test.describe.configure({ timeout: 120_000 });
+  const post = (page: Page, message: unknown) =>
+    page.evaluate((m) => (document.getElementById('output') as HTMLIFrameElement).contentWindow!.postMessage(m, '*'), message);
+  const states = (page: Page) =>
+    page.evaluate(() =>
+      (window as unknown as { __relayed: Array<{ type: string; state?: string; engine?: string }> }).__relayed.filter((m) => m && m.type === 'python-state'),
+    );
+  const infos = async (page: Page) =>
+    (await page.evaluate(() => (window as unknown as { __relayed: Relayed[] }).__relayed))
+      .filter((m) => m.type === 'console' && m.level === 'info')
+      .map((m) => String((m as { args: unknown[] }).args[0]));
+
+  test('a never-ending loop streams its output live, and Stop ends it', async ({ page }) => {
+    await mountSandbox(page, buildPythonSandboxDocument('', ''), { name: 'loop', logs: [] });
+    await post(page, { type: 'python-run', code: 'import time\nprint("start")\ni = 0\nwhile True:\n    i += 1\n    if i % 2000000 == 0:\n        print("tick")', requirements: '' });
+    // Output arrives while the loop is still running.
+    await expect.poll(async () => (await relayed(page)).logs.filter((l) => l === 'tick').length, { timeout: 60_000 }).toBeGreaterThan(2);
+    expect((await relayed(page)).logs[0]).toBe('start');
+    expect((await states(page)).at(-1)).toMatchObject({ state: 'executing', engine: 'worker' });
+    const stoppedAt = Date.now();
+    await post(page, { type: 'python-stop' });
+    await expect.poll(async () => (await states(page)).at(-1)?.state, { timeout: 2000 }).toBe('idle');
+    expect(Date.now() - stoppedAt).toBeLessThan(2000);
+    expect(await infos(page)).toContain('Stopped main.py.');
+    // A fresh worker runs the next program.
+    await post(page, { type: 'python-run', code: 'print("after stop", 6 * 7)', requirements: '' });
+    await expect.poll(async () => (await relayed(page)).logs.includes('after stop 42'), { timeout: 60_000 }).toBe(true);
+  });
+
+  test('a printing flood is capped instead of swamping the page', async ({ page }) => {
+    await mountSandbox(page, buildPythonSandboxDocument('', ''), { name: 'flood', logs: [] });
+    await post(page, { type: 'python-run', code: 'i = 0\nwhile True:\n    i += 1\n    print(i)', requirements: '' });
+    await expect.poll(async () => (await infos(page)).some((t) => /more lines? not shown/.test(t)), { timeout: 60_000 }).toBe(true);
+    await page.waitForTimeout(1500);
+    const logs = (await relayed(page)).logs.length;
+    expect(logs).toBeLessThan(20_000);
+    // The page is still responsive and Stop still works.
+    await post(page, { type: 'python-stop' });
+    await expect.poll(async () => (await states(page)).at(-1)?.state, { timeout: 2000 }).toBe('idle');
+  });
+
+  test('programs that use the js module run on the page instead', async ({ page }) => {
+    await mountSandbox(page, buildPythonSandboxDocument('from js import document\ndocument.title = "from python"\nprint(document.title)', ''), { name: 'page', logs: [] });
+    await expect.poll(async () => (await relayed(page)).logs, { timeout: 60_000 }).toEqual(['from python']);
+    expect((await states(page)).at(-1)).toMatchObject({ state: 'idle', engine: 'page' });
+  });
+});
