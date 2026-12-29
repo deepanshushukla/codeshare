@@ -56,7 +56,7 @@ describe('Explore', () => {
     expect(await screen.findByRole('link', { name: /Snake/ })).toHaveAttribute('href', '/p/aaaaaaaaaaaaaaaa');
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(await screen.findByRole('link', { name: /Tetris/ })).toBeInTheDocument();
-    expect(gallery.listGallery).toHaveBeenLastCalledWith('t1');
+    expect(gallery.listGallery).toHaveBeenLastCalledWith('t1', null);
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
@@ -64,6 +64,41 @@ describe('Explore', () => {
     gallery.listGallery.mockResolvedValue([]);
     renderAt('/explore');
     expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument();
+  });
+
+  test('the Python filter lists only Python entries, and Load more keeps the filter', async () => {
+    gallery.listGallery
+      .mockResolvedValueOnce([entry('aaaaaaaaaaaaaaaa', 'Snake', 't2')])
+      // A full page (the mocked GALLERY_PAGE_SIZE is 2), so Load more shows.
+      .mockResolvedValueOnce([entry('pppppppppppppppp', 'Plot 0', 't9'), entry('qqqqqqqqqqqqqqqq', 'Plot 1', 't8')])
+      .mockResolvedValueOnce([]);
+    renderAt('/explore');
+    await screen.findByRole('link', { name: /Snake/ });
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Python' }));
+    expect(screen.getByRole('button', { name: 'Python' })).toHaveAttribute('aria-pressed', 'true');
+    expect(gallery.listGallery).toHaveBeenLastCalledWith(undefined, 'python');
+    expect(await screen.findByRole('link', { name: /Plot 0/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(gallery.listGallery).toHaveBeenLastCalledWith('t8', 'python');
+  });
+
+  test('a ?type=python link opens filtered, with a Python-specific empty state', async () => {
+    gallery.listGallery.mockResolvedValue([]);
+    renderAt('/explore?type=python');
+    expect(await screen.findByText(/No Python projects in the gallery yet/)).toBeInTheDocument();
+    expect(gallery.listGallery).toHaveBeenCalledWith(undefined, 'python');
+    expect(screen.getByRole('button', { name: 'Python' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('an unknown ?type falls back to All', async () => {
+    gallery.listGallery.mockResolvedValue([]);
+    renderAt('/explore?type=cobol');
+    await screen.findByText(/Nothing here yet/);
+    expect(gallery.listGallery).toHaveBeenCalledWith(undefined, null);
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

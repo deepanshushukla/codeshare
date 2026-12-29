@@ -51,11 +51,17 @@ export async function withdrawGalleryListing(sessionId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-/** One page of listed entries, newest first. Pass the last entry's listedAt for the next page. */
-export async function listGallery(before?: string): Promise<GalleryEntry[]> {
+/**
+ * One page of listed entries, newest first. Pass the last entry's listedAt
+ * for the next page, and a session type to list only that kind (Explore's
+ * filter; migration 0015). The type is only sent when given, so the
+ * unfiltered list doesn't depend on that migration.
+ */
+export async function listGallery(before?: string, sessionType?: SessionType | null): Promise<GalleryEntry[]> {
   const { data, error } = await supabase.rpc('list_gallery', {
     p_before: before ?? null,
     p_limit: GALLERY_PAGE_SIZE,
+    ...(sessionType ? { p_session_type: sessionType } : {}),
   });
   if (error) throw new Error(error.message);
   return ((data as Row[] | null) ?? []).map((row) => ({

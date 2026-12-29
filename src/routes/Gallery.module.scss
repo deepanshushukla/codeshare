@@ -59,6 +59,40 @@
   color: var(--muted);
 }
 
+// Explore's type filter: a row of pills; the chosen one is filled.
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -12px 0 24px;
+}
+
+.filter {
+  all: unset;
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-pill);
+  font: 600 13px var(--font-sans);
+  color: var(--muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--acc);
+    border-color: var(--acc);
+    color: var(--acc-ink);
+  }
+}
+
 .note {
   font: 400 14px/1.5 var(--font-sans);
   color: var(--muted);
