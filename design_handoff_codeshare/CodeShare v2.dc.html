@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:oklch(0.14 0.02 200);--bg2:oklch(0.18 0.022 200);--bg3:oklch(0.22 0.024 200);--ed:oklch(0.155 0.02 200);--text:oklch(0.96 0.01 190);--muted:oklch(0.76 0.02 195);--faint:oklch(0.56 0.02 200);--line:oklch(0.82 0.14 180 / 0.12);--line2:oklch(0.82 0.14 180 / 0.24);--acc:oklch(0.82 0.14 180);--acc-t:oklch(0.85 0.13 180);--acc-ink:oklch(0.18 0.04 190);--acc-soft:oklch(0.82 0.14 180 / 0.1);--glow:oklch(0.82 0.14 180 / 0.45);--scan:0;--play:running}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+button{-webkit-tap-highlight-color:transparent}
+a{color:var(--acc-t);text-decoration:none}
+a:hover{color:var(--text)}
+::selection{background:var(--acc);color:var(--acc-ink)}
+textarea::placeholder{color:var(--faint)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+@keyframes rise{from{opacity:0;transform:translateY(40px) skewY(4deg)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes mark{from{background-size:0% 100%}to{background-size:100% 100%}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes unspin{to{transform:rotate(-360deg)}}
+@keyframes marquee{to{transform:translateX(-50%)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes ping{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.6);opacity:0}}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.08);opacity:.9}}
+@keyframes scanmove{to{background-position:0 6px}}
+@keyframes paneIn{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+@keyframes drawerIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes iris{0%{clip-path:circle(0% at var(--ix,50%) var(--iy,50%))}100%{clip-path:circle(150% at var(--ix,50%) var(--iy,50%))}}
+@keyframes irisOut{0%,60%{opacity:1}100%{opacity:0}}
+@keyframes bar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+</style>
+</helmet>
+<div style="position:relative;min-height:100dvh;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',system-ui,sans-serif;overflow-x:clip;transition:background .45s ease,color .45s ease">
+<div style="position:fixed;inset:0;z-index:70;pointer-events:none;opacity:var(--scan);background:repeating-linear-gradient(0deg,oklch(0 0 0 / .22) 0 1px,transparent 1px 3px);animation:scanmove .4s linear infinite;animation-play-state:var(--play)"></div>
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div data-screen-label="Home">
+  <div style="position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:clamp(48px,8vw,96px) clamp(48px,8vw,96px);mask-image:linear-gradient(180deg,#000,transparent 85%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);opacity:.6"></div>
+
+  <header style="position:sticky;top:0;z-index:20;background:oklch(from var(--bg) l c h / .78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)">
+    <div style="max-width:1280px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:12px">
+      <div style="flex:1;display:flex;align-items:center;gap:10px">
+        <span style="font:800 15px 'Unbounded',sans-serif;letter-spacing:-0.02em;display:flex;align-items:center;gap:2px"><span style="color:var(--acc)">{</span>CodeShare<span style="color:var(--acc)">}</span></span>
+      </div>
+      <button onClick="{{ openTheme }}" title="Themes" style="height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:500 12px 'IBM Plex Mono',monospace;cursor:pointer;transition:all .2s" style-hover="color:var(--text);border-color:var(--acc)">
+        <span style="width:12px;height:12px;border-radius:50%;background:conic-gradient(var(--acc) 0 50%,var(--text) 50% 100%)"></span>
+        {{ themeName }}
+      </button>
+      <button onClick="{{ newRoom }}" style="height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 16px;border-radius:999px;border:0;background:var(--text);color:var(--bg);font:600 13px 'IBM Plex Sans',sans-serif;cursor:pointer;transition:all .2s" style-hover="background:var(--acc);color:var(--acc-ink)">
+        <svg width="14" height="14" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round"><path d="M12 5v14M5 12h14"></path></svg>
+        New Room
+      </button>
+    </div>
+  </header>
+
+  <section style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(48px,8vw,110px) 20px clamp(56px,7vw,96px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:clamp(56px,6vw,72px);align-items:center">
+    <div>
+      <div style="display:flex;align-items:center;gap:12px;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.16em;color:var(--acc-t);animation:fade .6s ease both">
+        <span style="position:relative;width:8px;height:8px"><span style="position:absolute;inset:0;border-radius:50%;background:var(--acc)"></span><span style="position:absolute;inset:0;border-radius:50%;background:var(--acc);animation:ping 1.6s ease-out infinite;animation-play-state:var(--play)"></span></span>
+        FREE · NO SIGN-UP REQUIRED
+      </div>
+      <h1 style="margin:28px 0 0;font:800 clamp(40px,6.4vw,84px)/1.02 'Unbounded',sans-serif;letter-spacing:-0.045em;text-wrap:balance">
+        <span style="display:inline-block;animation:rise .8s .05s cubic-bezier(.2,.8,.2,1) both">Share code in</span>
+        <span style="display:inline-block;animation:rise .8s .15s cubic-bezier(.2,.8,.2,1) both"><span style="padding:0 .12em;margin:0 -.04em;color:var(--acc-ink);background:linear-gradient(var(--acc),var(--acc)) no-repeat left/0% 100%;animation:mark .7s .9s cubic-bezier(.7,0,.2,1) forwards;border-radius:.12em">real-time</span></span>
+        <span style="display:inline-block;animation:rise .8s .25s cubic-bezier(.2,.8,.2,1) both">with CodeShare</span>
+      </h1>
+      <p style="margin:30px 0 0;max-width:520px;font-size:clamp(16px,1.5vw,19px);line-height:1.65;color:var(--muted);text-wrap:pretty;animation:fade .8s .4s ease both">Open a workspace, send the link, and start collaborating on HTML, CSS and JavaScript together — live, in the browser.</p>
+      <div style="margin-top:40px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;animation:fade .8s .55s ease both">
+        <button onClick="{{ newRoom }}" style="position:relative;display:inline-flex;align-items:center;gap:14px;height:62px;padding:0 10px 0 28px;border-radius:999px;border:0;background:var(--acc);color:var(--acc-ink);font:600 17px 'IBM Plex Sans',sans-serif;cursor:pointer;box-shadow:0 0 0 0 var(--glow),0 18px 50px -14px var(--glow);transition:box-shadow .3s ease,transform .3s ease" style-hover="box-shadow:0 0 0 8px var(--acc-soft),0 24px 70px -10px var(--glow);transform:translateY(-2px)">
+          Create New Room
+          <span style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--acc-ink);color:var(--acc)"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"><path d="M7 17L17 7M9 7h8v8"></path></svg></span>
+        </button>
+        <span style="font:500 13px 'IBM Plex Mono',monospace;color:var(--faint)">or press <span style="padding:3px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--muted)">N</span></span>
+      </div>
+    </div>
+
+    <div style="position:relative;width:min(100%,520px);aspect-ratio:1;margin:0 auto;animation:fade 1.2s .2s ease both">
+      <div style="position:absolute;inset:0;border-radius:50%;border:1px solid var(--line2)"></div>
+      <div style="position:absolute;inset:9%;border-radius:50%;background:repeating-conic-gradient(var(--line2) 0 .6deg,transparent .6deg 6deg);mask-image:radial-gradient(circle,transparent 64%,#000 65%,#000 70%,transparent 71%);-webkit-mask-image:radial-gradient(circle,transparent 64%,#000 65%,#000 70%,transparent 71%);animation:spin 80s linear infinite;animation-play-state:var(--play)"></div>
+      <div style="position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle,var(--glow),transparent 70%);filter:blur(30px);animation:breathe 5s ease-in-out infinite;animation-play-state:var(--play)"></div>
+      <div style="position:absolute;inset:0;animation:spin 24s linear infinite;animation-play-state:var(--play)">
+        <div style="position:absolute;left:50%;top:0;transform:translate(-50%,-50%)"><div style="animation:unspin 24s linear infinite;animation-play-state:var(--play);padding:9px 14px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);font:600 13px 'IBM Plex Mono',monospace;color:oklch(0.76 0.15 40);box-shadow:0 10px 30px -10px oklch(0 0 0 / .4)">&lt;html&gt;</div></div>
+        <div style="position:absolute;left:93.3%;top:75%;transform:translate(-50%,-50%)"><div style="animation:unspin 24s linear infinite;animation-play-state:var(--play);padding:9px 14px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);font:600 13px 'IBM Plex Mono',monospace;color:oklch(0.74 0.13 250);box-shadow:0 10px 30px -10px oklch(0 0 0 / .4)">{ css }</div></div>
+        <div style="position:absolute;left:6.7%;top:75%;transform:translate(-50%,-50%)"><div style="animation:unspin 24s linear infinite;animation-play-state:var(--play);padding:9px 14px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);font:600 13px 'IBM Plex Mono',monospace;color:oklch(0.86 0.14 95);box-shadow:0 10px 30px -10px oklch(0 0 0 / .4)">js()</div></div>
+      </div>
+      <div style="position:absolute;inset:22% 14%;display:flex;flex-direction:column;border-radius:20px;background:var(--bg2);border:1px solid var(--line2);box-shadow:0 40px 100px -30px oklch(0 0 0 / .6),0 0 80px -30px var(--glow);overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font:500 11px 'IBM Plex Mono',monospace;color:var(--faint)">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--acc)"></span>room/{{ room }}
+          <span style="margin-left:auto;display:flex;align-items:flex-end;gap:2px;height:12px">
+            <span style="width:3px;height:100%;background:var(--acc);transform-origin:bottom;animation:bar 1s ease-in-out infinite;animation-play-state:var(--play)"></span>
+            <span style="width:3px;height:100%;background:var(--acc);transform-origin:bottom;animation:bar 1s .2s ease-in-out infinite;animation-play-state:var(--play)"></span>
+            <span style="width:3px;height:100%;background:var(--acc);transform-origin:bottom;animation:bar 1s .4s ease-in-out infinite;animation-play-state:var(--play)"></span>
+          </span>
+        </div>
+        <div style="flex:1;padding:16px;font:clamp(11px,1.6vw,13px)/1.75 'IBM Plex Mono',monospace;color:var(--text);overflow:hidden">{{ heroCode }}</div>
+        <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--ed);font:clamp(11px,1.6vw,12.5px) 'IBM Plex Mono',monospace">
+          <span style="color:var(--acc)">❯</span>
+          <span style="opacity:{{ heroOut }};transition:opacity .4s ease">Hello, world!</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div style="position:relative;z-index:1;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;background:var(--bg2)">
+    <div style="display:flex;width:max-content;animation:marquee 30s linear infinite;animation-play-state:var(--play)">
+      <sc-for list="{{ ticker }}" as="w" hint-placeholder-count="12">
+        <span style="display:flex;align-items:center;gap:28px;padding:18px 14px;font:600 clamp(14px,1.6vw,18px) 'Unbounded',sans-serif;letter-spacing:-0.01em;color:var(--muted);white-space:nowrap">{{ w }}<span style="width:8px;height:8px;transform:rotate(45deg);background:var(--acc)"></span></span>
+      </sc-for>
+    </div>
+  </div>
+
+  <section style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(72px,9vw,120px) 20px">
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:40px">
+      <h2 style="margin:0;font:800 clamp(30px,4.4vw,56px)/1 'Unbounded',sans-serif;letter-spacing:-0.04em">Let’s code together</h2>
+      <span style="font:500 13px 'IBM Plex Mono',monospace;color:var(--faint)">06 use cases</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));border-top:1px solid var(--line2);border-left:1px solid var(--line2)">
+      <sc-for list="{{ features }}" as="f" hint-placeholder-count="6">
+        <div style="position:relative;overflow:hidden;padding:32px 28px 36px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);cursor:default;transition:background .35s ease" style-hover="background:var(--acc-soft)">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span style="font:500 13px 'IBM Plex Mono',monospace;color:var(--acc-t)">{{ f.n }}</span>
+            <span style="font:500 13px 'IBM Plex Mono',monospace;color:var(--faint)">{{ f.tag }}</span>
+          </div>
+          <h3 style="margin:56px 0 10px;font:600 21px/1.25 'Unbounded',sans-serif;letter-spacing:-0.025em;text-wrap:balance">{{ f.t }}</h3>
+          <p style="margin:0;max-width:360px;color:var(--muted);font-size:16px;line-height:1.6;text-wrap:pretty">{{ f.d }}</p>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="position:relative;z-index:1;padding:0 20px clamp(72px,9vw,120px)">
+    <button onClick="{{ newRoom }}" style="display:block;width:100%;max-width:1240px;margin:0 auto;padding:clamp(36px,6vw,72px) clamp(20px,4vw,48px);border-radius:28px;border:1px solid var(--line2);background:var(--bg2);color:var(--text);cursor:pointer;text-align:left;transition:all .4s ease" style-hover="background:var(--acc);color:var(--acc-ink);border-color:var(--acc)">
+      <span style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px">
+        <span style="font:800 clamp(30px,5.4vw,72px)/1 'Unbounded',sans-serif;letter-spacing:-0.045em">Create New Room</span>
+        <span style="width:clamp(56px,7vw,88px);height:clamp(56px,7vw,88px);border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;flex:none"><svg width="28" height="28" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M7 17L17 7M9 7h8v8"></path></svg></span>
+      </span>
+    </button>
+  </section>
+
+  <footer style="position:relative;z-index:1;border-top:1px solid var(--line)">
+    <div style="max-width:1280px;margin:0 auto;padding:24px 20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font:500 13px 'IBM Plex Mono',monospace;color:var(--faint)">
+      <span>{CodeShare}</span>
+      <span>© 2026 CodeShare</span>
+    </div>
+  </footer>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRoom }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Room" style="height:100dvh;display:flex;flex-direction:column;background:var(--bg)">
+  <header style="flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--bg)">
+    <button onClick="{{ goHome }}" title="Home" style="height:36px;padding:0 6px;border:0;background:transparent;color:var(--text);cursor:pointer;font:800 14px 'Unbounded',sans-serif;letter-spacing:-0.02em;display:flex;align-items:center;gap:2px"><span style="color:var(--acc)">{</span><sc-if value="{{ isDesktop }}"><span>CodeShare</span></sc-if><span style="color:var(--acc)">}</span></button>
+    <button onClick="{{ copyLink }}" title="Copy room link" style="height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 11px;border-radius:8px;border:1px dashed var(--line2);background:transparent;color:var(--muted);font:500 12px 'IBM Plex Mono',monospace;cursor:pointer;transition:all .2s" style-hover="border-style:solid;border-color:var(--acc);color:var(--text)">
+      <sc-if value="{{ isWide }}"><span style="color:var(--faint)">/r/</span>{{ room }}</sc-if>
+      <svg width="13" height="13" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>
+    </button>
+    <div style="flex:1;display:flex;justify-content:center;min-width:0;overflow-x:auto">
+      <sc-if value="{{ isDesktop }}">
+        <div style="display:flex;gap:6px;flex:none">
+          <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+            <button onClick="{{ t.onClick }}" title="{{ t.hint }}" style="position:relative;height:36px;display:inline-flex;align-items:center;gap:9px;padding:0 13px 0 8px;border-radius:9px;font:600 13px 'IBM Plex Sans',sans-serif;cursor:pointer;transition:all .22s ease;border:1px solid {{ t.border }};background:{{ t.bg }};color:{{ t.color }};transform:{{ t.lift }};box-shadow:{{ t.shadow }}">
+              <sc-if value="{{ isWide }}"><span style="min-width:20px;height:20px;padding:0 4px;display:grid;place-items:center;border-radius:5px;font:600 11px 'IBM Plex Mono',monospace;transition:all .22s;background:{{ t.keyBg }};color:{{ t.keyColor }}">{{ t.n }}</span></sc-if>
+              {{ t.label }}
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex:none">
+      <sc-if value="{{ isWide }}">
+        <div title="3 people here" style="display:flex;align-items:center;gap:8px;padding:0 6px;font:500 12px 'IBM Plex Mono',monospace;color:var(--muted)">
+          <div style="display:flex">
+            <span style="width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--acc);color:var(--acc-ink);font:700 11px 'IBM Plex Mono',monospace;border:2px solid var(--bg)">ME</span>
+            <span style="width:26px;height:26px;margin-left:-6px;border-radius:8px;display:grid;place-items:center;background:oklch(0.76 0.15 320);color:oklch(0.2 0.05 320);font:700 11px 'IBM Plex Mono',monospace;border:2px solid var(--bg)">AV</span>
+            <span style="width:26px;height:26px;margin-left:-6px;border-radius:8px;display:grid;place-items:center;background:oklch(0.84 0.14 80);color:oklch(0.25 0.05 80);font:700 11px 'IBM Plex Mono',monospace;border:2px solid var(--bg)">KJ</span>
+          </div>
+        </div>
+      </sc-if>
+      <button onClick="{{ openTheme }}" title="Themes" style="width:36px;height:36px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--line2);background:transparent;cursor:pointer;transition:border-color .2s" style-hover="border-color:var(--acc)">
+        <span style="width:14px;height:14px;border-radius:50%;background:conic-gradient(var(--acc) 0 50%,var(--text) 50% 100%)"></span>
+      </button>
+      <button onClick="{{ exportFile }}" title="Export" style="height:36px;display:inline-flex;align-items:center;gap:7px;padding:0 11px;border-radius:9px;border:1px solid var(--line2);background:transparent;color:var(--text);font:600 13px 'IBM Plex Sans',sans-serif;cursor:pointer;transition:border-color .2s" style-hover="border-color:var(--acc)">
+        <svg width="15" height="15" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+        <sc-if value="{{ isDesktop }}"><span>Export</span></sc-if>
+      </button>
+      <button onClick="{{ run }}" title="Run (Ctrl+Enter)" style="position:relative;overflow:hidden;height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:9px;border:0;background:var(--acc);color:var(--acc-ink);font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer;box-shadow:0 0 24px -6px var(--glow);transition:transform .15s" style-active="transform:scale(.95)">
+        <span style="position:absolute;inset:0;background:var(--text);transform-origin:left;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .6s;transform:{{ runFx }};opacity:{{ runFxO }}"></span>
+        <svg width="12" height="12" viewBox="0 0 24 24" style="position:relative;fill:currentColor"><path d="M6 4l14 8-14 8z"></path></svg>
+        <span style="position:relative">Run</span>
+        <sc-if value="{{ isDesktop }}"><span style="position:relative;font:500 11px 'IBM Plex Mono',monospace;opacity:.65">⌃↵</span></sc-if>
+      </button>
+    </div>
+  </header>
+
+  <main style="flex:1;min-height:0;display:grid;gap:8px;padding:8px;grid-template-columns:{{ cols }}">
+    <sc-for list="{{ editors }}" as="ed" hint-placeholder-count="0">
+      <section style="min-width:0;min-height:0;flex-direction:column;border-radius:14px;border:1px solid var(--line);background:var(--ed);overflow:hidden;animation:paneIn .3s cubic-bezier(.2,.8,.2,1) both;display:{{ ed.display }}">
+        <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);font:500 12px 'IBM Plex Mono',monospace;color:var(--muted)">
+          <span style="font-weight:600;color:{{ ed.color }}">{{ ed.glyph }}</span>
+          <span>{{ ed.file }}</span>
+          <span style="margin-left:auto;color:var(--faint)">{{ ed.count }}</span>
+        </div>
+        <div style="position:relative;flex:1;min-height:0;overflow:hidden">
+          <div ref="{{ ed.lRef }}" style="position:absolute;left:0;top:0;min-width:100%;padding:12px 24px 12px 54px;font:13px/1.7 'IBM Plex Mono',monospace;color:var(--text);white-space:pre;tab-size:2;will-change:transform">{{ ed.hl }}</div>
+          <div style="position:absolute;left:0;top:0;bottom:0;width:42px;background:var(--ed);z-index:1"></div>
+          <div ref="{{ ed.gRef }}" style="position:absolute;left:0;top:0;width:42px;padding:12px 10px 12px 0;text-align:right;font:13px/1.7 'IBM Plex Mono',monospace;color:var(--faint);opacity:.7;white-space:pre;z-index:1;user-select:none;will-change:transform">{{ ed.lines }}</div>
+          <textarea value="{{ ed.value }}" onChange="{{ ed.onChange }}" onScroll="{{ ed.onScroll }}" onKeyDown="{{ ed.onKeyDown }}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:12px 24px 12px 54px;font:13px/1.7 'IBM Plex Mono',monospace;white-space:pre;tab-size:2;overflow:auto;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--acc);border:0;outline:none;resize:none;z-index:2"></textarea>
+        </div>
+      </section>
+    </sc-for>
+
+    <section style="min-width:0;min-height:0;flex-direction:column;border-radius:14px;border:1px solid var(--line);background:var(--ed);overflow:hidden;animation:paneIn .3s cubic-bezier(.2,.8,.2,1) both;display:{{ consoleDisplay }}">
+      <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);font:500 12px 'IBM Plex Mono',monospace;color:var(--muted)">
+        <span style="font-weight:600;color:var(--acc)">❯_</span>
+        <span>console</span>
+        <span style="color:var(--faint)">{{ logCount }}</span>
+        <button onClick="{{ clearLogs }}" style="margin-left:auto;height:26px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--faint);font:500 12px 'IBM Plex Mono',monospace;cursor:pointer" style-hover="background:var(--bg3);color:var(--text)">clear</button>
+      </div>
+      <div ref="{{ logRef }}" style="flex:1;min-height:0;overflow:auto;padding:6px 0;font:13px/1.6 'IBM Plex Mono',monospace">
+        <sc-if value="{{ noLogs }}">
+          <div style="padding:16px 14px;color:var(--faint);font-size:12.5px;line-height:1.7">// Press Run or Ctrl + Enter.<br>// Logs from your code land here.</div>
+        </sc-if>
+        <sc-for list="{{ logs }}" as="l" hint-placeholder-count="0">
+          <div style="display:flex;gap:10px;padding:3px 14px;animation:fade .25s ease both;color:{{ l.color }};background:{{ l.bg }};box-shadow:inset 2px 0 0 {{ l.edge }}">
+            <span style="width:12px;flex:none;color:var(--faint)">{{ l.glyph }}</span>
+            <span style="white-space:pre-wrap;word-break:break-word;min-width:0">{{ l.text }}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="flex:none;display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-top:1px solid var(--line)">
+        <span style="font:600 13px/1.7 'IBM Plex Mono',monospace;color:var(--acc)">❯</span>
+        <textarea rows="1" value="{{ cin }}" onChange="{{ onCin }}" onKeyDown="{{ onCinKey }}" spellcheck="false" autocapitalize="off" placeholder="Type JS and press Enter to run it, Shift+Enter for a new line…" style="flex:1;min-width:0;margin:0;padding:0;border:0;outline:none;resize:none;background:transparent;color:var(--text);font:13px/1.7 'IBM Plex Mono',monospace;max-height:120px"></textarea>
+      </div>
+    </section>
+
+    <section style="min-width:0;min-height:0;flex-direction:column;border-radius:14px;border:1px solid var(--line);background:var(--ed);overflow:hidden;animation:paneIn .3s cubic-bezier(.2,.8,.2,1) both;display:{{ outputDisplay }}">
+      <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);font:500 12px 'IBM Plex Mono',monospace;color:var(--muted)">
+        <span style="font-weight:600;color:oklch(0.78 0.15 150)">▶</span>
+        <span>output</span>
+        <button onClick="{{ run }}" title="Reload" style="margin-left:auto;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--faint);cursor:pointer" style-hover="background:var(--bg3);color:var(--text)"><svg width="13" height="13" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"></path></svg></button>
+      </div>
+      <div style="flex:1;min-height:0;position:relative;background:#fff">
+        <iframe ref="{{ frameRef }}" title="Output" sandbox="allow-scripts allow-modals" style="position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#fff"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <sc-if value="{{ isDesktop }}">
+    <footer style="flex:none;height:28px;display:flex;align-items:center;gap:18px;padding:0 16px;border-top:1px solid var(--line);font:500 11.5px 'IBM Plex Mono',monospace;color:var(--faint)">
+      <span style="display:flex;align-items:center;gap:7px;color:var(--acc-t)"><span style="width:6px;height:6px;border-radius:50%;background:var(--acc)"></span>synced</span>
+      <span>{{ openCount }} panes</span>
+      <span>Alt + 1–5 toggles panes</span>
+      <span style="margin-left:auto">{{ themeName }}</span>
+    </footer>
+  </sc-if>
+
+  <sc-if value="{{ isMobile }}">
+    <nav style="flex:none;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)">
+      <div style="position:relative;display:grid;grid-template-columns:repeat(5,1fr);padding:4px;border-radius:16px;background:var(--bg2);border:1px solid var(--line)">
+        <span style="position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 5);border-radius:12px;background:var(--acc);box-shadow:0 6px 20px -6px var(--glow);transition:transform .35s cubic-bezier(.3,1.3,.5,1);transform:translateX({{ pillX }})"></span>
+        <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+          <button onClick="{{ t.onClick }}" style="position:relative;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;cursor:pointer;transition:color .25s;color:{{ t.mColor }}">
+            <span style="font:600 13px 'IBM Plex Mono',monospace">{{ t.glyph }}</span>
+            <span style="font:600 10.5px 'IBM Plex Sans',sans-serif">{{ t.label }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </nav>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ themeOpen }}" hint-placeholder-val="{{ false }}">
+  <div onClick="{{ closeTheme }}" style="position:fixed;inset:0;z-index:40;background:oklch(0 0 0 / .35);animation:fade .25s ease both"></div>
+  <aside style="position:fixed;top:0;right:0;bottom:0;z-index:41;width:min(360px,100%);padding:22px;overflow:auto;background:var(--bg);border-left:1px solid var(--line2);box-shadow:-30px 0 80px -20px oklch(0 0 0 / .5);animation:drawerIn .35s cubic-bezier(.2,.8,.2,1) both">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font:800 18px 'Unbounded',sans-serif;letter-spacing:-0.03em">Theme</span>
+      <button onClick="{{ closeTheme }}" title="Close" style="width:36px;height:36px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--line2);background:transparent;color:var(--text);cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+    <div style="margin-top:22px;display:flex;flex-direction:column;gap:12px">
+      <sc-for list="{{ themes }}" as="th" hint-placeholder-count="3">
+        <button onClick="{{ th.onClick }}" style="display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;cursor:pointer;text-align:left;transition:all .2s;background:transparent;border:1.5px solid {{ th.ring }};color:var(--text)">
+          <span style="display:block;height:84px;border-radius:10px;padding:12px;background:{{ th.bg }};font:500 11px/1.7 'IBM Plex Mono',monospace;color:{{ th.text }}">
+            <span style="color:{{ th.acc }}">const</span> room = <span style="color:{{ th.acc }}">live</span>()<br>
+            <span style="display:inline-block;margin-top:8px;padding:3px 10px;border-radius:6px;background:{{ th.acc }};color:{{ th.ink }}">Run</span>
+          </span>
+          <span style="display:flex;justify-content:space-between;align-items:center;font:600 14px 'IBM Plex Sans',sans-serif">{{ th.name }}<span style="font:500 11px 'IBM Plex Mono',monospace;color:var(--faint)">{{ th.note }}</span></span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="margin-top:24px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--faint)">ACCENT HUE</div>
+    <div style="margin-top:12px;display:flex;gap:10px">
+      <sc-for list="{{ hues }}" as="h" hint-placeholder-count="4">
+        <button onClick="{{ h.onClick }}" title="{{ h.name }}" style="flex:1;height:40px;border-radius:10px;border:0;cursor:pointer;background:{{ h.sw }};box-shadow:{{ h.ring }};transition:transform .2s" style-hover="transform:translateY(-2px)"></button>
+      </sc-for>
+    </div>
+  </aside>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+  <div style="position:fixed;left:50%;bottom:{{ toastBottom }};z-index:50;transform:translateX(-50%);padding:10px 16px;border-radius:10px;background:var(--text);color:var(--bg);font:500 13px 'IBM Plex Mono',monospace;white-space:nowrap;animation:toastIn .25s ease both;box-shadow:0 20px 50px -15px oklch(0 0 0 / .5)">✓ {{ toast }}</div>
+</sc-if>
+
+<sc-if value="{{ warp }}" hint-placeholder-val="{{ false }}">
+  <div style="position:fixed;inset:0;z-index:60;pointer-events:none;animation:irisOut 1.1s ease forwards">
+    <div style="position:absolute;inset:0;background:var(--acc);animation:iris .6s cubic-bezier(.7,0,.3,1) forwards;display:grid;place-items:center">
+      <span style="font:800 clamp(28px,6vw,64px) 'Unbounded',sans-serif;letter-spacing:-0.04em;color:var(--acc-ink)">/r/{{ room }}</span>
+    </div>
+  </div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;motion&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Behavior&quot;},&quot;startPage&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;home&quot;,&quot;room&quot;],&quot;default&quot;:&quot;home&quot;,&quot;tsType&quot;:&quot;'home'|'room'&quot;,&quot;section&quot;:&quot;Behavior&quot;},&quot;defaultTheme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;abyss&quot;,&quot;paper&quot;,&quot;phosphor&quot;],&quot;default&quot;:&quot;abyss&quot;,&quot;tsType&quot;:&quot;'abyss'|'paper'|'phosphor'&quot;,&quot;section&quot;:&quot;Theme&quot;}}">
+const DEF = {
+  html: '<main class="card">\n  <h1>Hello, CodeShare</h1>\n  <p>Edit HTML, CSS and JS, then hit Run.</p>\n  <button id="btn">Roll the dice</button>\n  <output id="out">–</output>\n</main>',
+  css: 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  font-family: system-ui, sans-serif;\n  background: #0b1416;\n  color: #e6fbf8;\n}\n.card {\n  text-align: center;\n  padding: 40px;\n  border-radius: 20px;\n  background: #10221f;\n  box-shadow: 0 0 60px #2dd4bf33;\n}\nbutton {\n  font: inherit;\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 999px;\n  background: #2dd4bf;\n  color: #042f2e;\n  cursor: pointer;\n}\noutput {\n  display: block;\n  margin-top: 16px;\n  font-size: 32px;\n}',
+  js: "document.getElementById('btn').onclick = () => {\n  document.getElementById('out').textContent = Math.ceil(Math.random() * 6);\n};\n\nconst fetchFunc = () => {\n    return new Promise((resolve,reject)=>{\n        const rand = Math.random()\n        console.log('rand',rand)\n        if(rand < 0.2){\n            setTimeout(()=>{\n                resolve(rand)\n            },1000)\n        }\n        else{\n            setTimeout(()=>{\n                reject(rand)\n            },1000)\n        }\n    })\n}\nconst wait = (delay)=>{\n    return new Promise((resolve)=>{\n        setTimeout(resolve,delay)\n    })\n}\nconst requestWithRetry= async (func, retries, delay=1000 ) => {\n    try {\n        const res = await func()\n        return res;\n    }\n    catch(e){\n        retries--\n        if(retries <= 0){\n            throw e\n        }\n        else{\n            await wait(delay)\n            return requestWithRetry(func,retries)\n        }\n    }\n}\nrequestWithRetry(fetchFunc,2,2000).then((res)=>console.log('resolved',res)).catch((e)=>console.log('rejected',e))"
+};
+const HERO = "function greet(name) {\n  console.log(`Hello, ${name}!`);\n}\n\ngreet('world');";
+const META = {
+  html: { file: 'index.html', glyph: '<>', color: 'oklch(0.74 0.15 40)' },
+  css: { file: 'style.css', glyph: '{}', color: 'oklch(0.72 0.13 250)' },
+  js: { file: 'script.js', glyph: 'JS', color: 'oklch(0.84 0.14 95)' }
+};
+const TABS = [
+  { k: 'html', label: 'HTML', glyph: '<>' },
+  { k: 'css', label: 'CSS', glyph: '{}' },
+  { k: 'js', label: 'JS', glyph: 'JS' },
+  { k: 'console', label: 'Console', glyph: '❯_' },
+  { k: 'output', label: 'Output', glyph: '▶' }
+];
+const FEATURES = [
+  ['Remote pair programming', 'Work through a problem together in the same editor, in real time.', 'pair'],
+  ['Interviews & tests', 'A clean, distraction-free room for live coding interviews.', 'hire'],
+  ['Share instantly', 'Send a link — no account, no install, no setup for your collaborators.', 'link'],
+  ['Export your work', 'Download the finished code as a standalone HTML file or a zip.', 'save'],
+  ['Study groups & workshops', 'Run a seminar, meetup, or study session with everyone coding along.', 'learn'],
+  ['Troubleshooting & support', 'Look over someone’s shoulder and fix it together, from anywhere.', 'fix']
+].map((f, i) => ({ n: '0' + (i + 1), t: f[0], d: f[1], tag: f[2] }));
+const TICKER = ['HTML', 'CSS', 'JavaScript', 'Console', 'Output', 'One link', 'HTML', 'CSS', 'JavaScript', 'Console', 'Output', 'One link'];
+const THEMES = {
+  abyss: { name: 'Abyss', note: 'dark', dark: true, scan: 0 },
+  paper: { name: 'Paper', note: 'light', dark: false, scan: 0 },
+  phosphor: { name: 'Phosphor', note: 'crt', dark: true, scan: 0.5, black: true }
+};
+const HUES = { teal: ['Teal', 180], aqua: ['Aqua', 205], jade: ['Jade', 160], cyan: ['Cyan', 220] };
+const RX = {
+  js: /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(`(?:\\[\s\S]|[^`\\])*`?|'(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?)|\b(const|let|var|function|return|if|else|for|while|do|new|async|await|try|catch|finally|throw|class|extends|import|export|from|of|in|typeof|instanceof|true|false|null|undefined|this|switch|case|break|continue|default)\b|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(?=\s*\()/g,
+  css: /(\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(#[0-9a-fA-F]{3,8}\b|-?\b\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|ms|s|deg|fr)?)|([\w-]+)(?=\s*:[^{}]*;)|(@[\w-]+)/g,
+  html: /(<!-{2}[\s\S]*?(?:-{2}>|$))|(<\/?[\w-]+)|("[^"]*"?|'[^']*'?)|([\w:@-]+)(?==)|(\/?>)/g
+};
+const MAP = { js: [0, 'com', 'str', 'key', 'num', 'fn'], css: [0, 'com', 'str', 'num', 'attr', 'key'], html: [0, 'com', 'tag', 'str', 'attr', 'tag'] };
+function hlNodes(code, lang) {
+  const re = new RegExp(RX[lang].source, 'g'), out = [];
+  let last = 0, m, i = 0;
+  const push = (txt, c) => out.push(c ? React.createElement('span', { key: i++, style: { color: 'var(--tk-' + c + ')', fontStyle: c === 'com' ? 'italic' : 'normal' } }, txt) : txt);
+  while ((m = re.exec(code))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    if (m.index > last) push(code.slice(last, m.index));
+    let g = 1; while (m[g] === undefined) g++;
+    push(m[0], MAP[lang][g]);
+    last = m.index + m[0].length;
+  }
+  if (last < code.length) push(code.slice(last));
+  return out;
+}
+const BRIDGE = "(function(){var P=function(t,a){try{parent.postMessage({__cs:1,t:t,a:[].map.call(a,F)},'*')}catch(e){}};function F(v){if(v===undefined)return 'undefined';if(v instanceof Error)return v.name+': '+v.message;if(typeof v==='function')return v.toString();if(typeof v==='object'&&v!==null){try{return JSON.stringify(v)}catch(e){return String(v)}}return String(v)};['log','info','warn','error','debug'].forEach(function(k){var o=console[k];console[k]=function(){P(k==='debug'?'log':k,arguments);if(o)o.apply(console,arguments)}});addEventListener('error',function(e){P('error',[e.message])});addEventListener('unhandledrejection',function(e){P('error',['Uncaught (in promise) '+F(e.reason)])});addEventListener('message',function(e){if(e.data&&e.data.__eval!==undefined){try{P('result',[(0,eval)(e.data.__eval)])}catch(err){P('error',[err])}}})})();";
+const rid = () => Math.random().toString(36).slice(2, 6) + '-' + Math.random().toString(36).slice(2, 6);
+const KEY = 'codeshare.v2';
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    this.state = {
+      page: this.props.startPage || s.page || 'home',
+      theme: s.theme || this.props.defaultTheme || 'abyss',
+      hue: s.hue || 'teal',
+      code: s.code || { ...DEF },
+      open: s.open || ['js', 'console', 'output'],
+      mobileTab: s.mobileTab || 'js',
+      room: s.room || rid(),
+      logs: [], cin: '', themeOpen: false, toast: '', warp: false, running: false,
+      typed: 0, w: window.innerWidth
+    };
+    this.layers = {}; this.gutters = {}; this.hlCache = {}; this.runN = 0; this.ed = {};
+    ['html', 'css', 'js'].forEach(k => {
+      this.ed[k] = {
+        lRef: el => { this.layers[k] = el; },
+        gRef: el => { this.gutters[k] = el; },
+        onScroll: e => {
+          const t = e.target, g = this.gutters[k], l = this.layers[k];
+          if (g) g.style.transform = 'translateY(' + (-t.scrollTop) + 'px)';
+          if (l) l.style.transform = 'translate(' + (-t.scrollLeft) + 'px,' + (-t.scrollTop) + 'px)';
+        },
+        onChange: e => this.setCode(k, e.target.value),
+        onKeyDown: e => this.editKey(e, k)
+      };
+    });
+    this.logRef = el => { this.logEl = el; };
+    this.frameRef = el => {
+      if (el && el !== this.frame) {
+        this.frame = el;
+        if (!this.lastDoc) this.lastDoc = this.buildDoc(true);
+        el.srcdoc = this.lastDoc;
+      } else if (!el) this.frame = null;
+    };
+  }
+
+  componentDidMount() {
+    this.prevS = this.state; this.prevMotion = this.props.motion;
+    this.applyTheme();
+    this.onResize = () => this.setState({ w: window.innerWidth });
+    this.onMsg = e => {
+      const d = e.data;
+      if (!d || !d.__cs) return;
+      if (this.frame && e.source !== this.frame.contentWindow) return;
+      this.pushLog(d.t, (d.a || []).join(' '));
+    };
+    this.onKey = e => {
+      const s = this.state, tag = (e.target && e.target.tagName) || '';
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && s.page === 'room') { e.preventDefault(); this.run(); }
+      if (e.key === 'Escape') this.setState({ themeOpen: false });
+      if (e.altKey && s.page === 'room' && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); this.toggleTab(TABS[+e.code.slice(5) - 1].k); }
+      if (s.page === 'home' && (e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && tag !== 'TEXTAREA' && tag !== 'INPUT') this.newRoom();
+    };
+    window.addEventListener('resize', this.onResize);
+    window.addEventListener('message', this.onMsg);
+    window.addEventListener('keydown', this.onKey);
+    this.tick = setInterval(() => {
+      if (this.state.page !== 'home') return;
+      this.setState(s => ({ typed: s.typed > HERO.length + 50 ? 0 : s.typed + 1 }));
+    }, 60);
+    if (this.state.page === 'room') setTimeout(() => this.run(), 80);
+  }
+  componentWillUnmount() {
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('message', this.onMsg);
+    window.removeEventListener('keydown', this.onKey);
+    clearInterval(this.tick); clearTimeout(this.saveT); clearTimeout(this.toastT); clearTimeout(this.runT);
+  }
+  componentDidUpdate() {
+    const s = this.state, ps = this.prevS || s;
+    const motionChanged = this.prevMotion !== this.props.motion;
+    this.prevS = s; this.prevMotion = this.props.motion;
+    if (ps.theme !== s.theme || ps.hue !== s.hue || motionChanged) this.applyTheme();
+    if (ps === s) return;
+    if (ps.page !== s.page && s.page === 'room') { this.lastDoc = null; setTimeout(() => this.run(), 80); }
+    if (ps.logs !== s.logs && this.logEl) this.logEl.scrollTop = this.logEl.scrollHeight;
+    if (ps.code !== s.code || ps.page !== s.page || ps.theme !== s.theme || ps.hue !== s.hue || ps.open !== s.open || ps.room !== s.room || ps.mobileTab !== s.mobileTab) {
+      clearTimeout(this.saveT);
+      this.saveT = setTimeout(() => {
+        try { localStorage.setItem(KEY, JSON.stringify({ page: s.page, theme: s.theme, hue: s.hue, code: s.code, open: s.open, room: s.room, mobileTab: s.mobileTab })); } catch (e) {}
+      }, 400);
+    }
+  }
+
+  palette(themeKey, hueKey) {
+    const th = THEMES[themeKey] || THEMES.abyss, h = (HUES[hueKey] || HUES.teal)[1], dark = th.dark;
+    if (!dark) return {
+      '--bg': 'oklch(0.975 0.006 190)', '--bg2': 'oklch(0.95 0.01 190)', '--bg3': 'oklch(0.92 0.012 190)', '--ed': 'oklch(0.99 0.004 190)',
+      '--text': 'oklch(0.2 0.03 200)', '--muted': 'oklch(0.42 0.025 200)', '--faint': 'oklch(0.56 0.02 200)',
+      '--line': `oklch(0.45 0.06 ${h} / 0.14)`, '--line2': `oklch(0.45 0.06 ${h} / 0.26)`,
+      '--acc': `oklch(0.72 0.13 ${h})`, '--acc-t': `oklch(0.46 0.09 ${h})`, '--acc-ink': `oklch(0.18 0.04 ${h})`,
+      '--acc-soft': `oklch(0.72 0.13 ${h} / 0.12)`, '--glow': `oklch(0.72 0.13 ${h} / 0.4)`,
+      '--warn': 'oklch(0.5 0.12 70)', '--err': 'oklch(0.5 0.18 25)',
+      '--tk-key': 'oklch(0.48 0.16 300)', '--tk-str': 'oklch(0.5 0.12 60)', '--tk-num': 'oklch(0.52 0.16 30)',
+      '--tk-com': 'oklch(0.6 0.02 200)', '--tk-fn': `oklch(0.45 0.1 ${h})`, '--tk-tag': `oklch(0.47 0.1 ${h})`, '--tk-attr': 'oklch(0.48 0.14 250)'
+    };
+    const b = th.black;
+    return {
+      '--bg': b ? 'oklch(0.1 0.006 190)' : 'oklch(0.14 0.02 200)', '--bg2': b ? 'oklch(0.14 0.01 190)' : 'oklch(0.18 0.022 200)',
+      '--bg3': b ? 'oklch(0.18 0.012 190)' : 'oklch(0.22 0.024 200)', '--ed': b ? 'oklch(0.115 0.008 190)' : 'oklch(0.155 0.02 200)',
+      '--text': b ? `oklch(0.92 0.06 ${h})` : 'oklch(0.96 0.01 190)', '--muted': b ? `oklch(0.78 0.07 ${h})` : 'oklch(0.76 0.02 195)',
+      '--faint': b ? `oklch(0.58 0.05 ${h})` : 'oklch(0.56 0.02 200)',
+      '--line': `oklch(0.82 0.14 ${h} / 0.12)`, '--line2': `oklch(0.82 0.14 ${h} / 0.24)`,
+      '--acc': `oklch(0.82 0.14 ${h})`, '--acc-t': `oklch(0.85 0.13 ${h})`, '--acc-ink': `oklch(0.18 0.04 ${h})`,
+      '--acc-soft': `oklch(0.82 0.14 ${h} / 0.1)`, '--glow': `oklch(0.82 0.14 ${h} / 0.45)`,
+      '--warn': 'oklch(0.86 0.13 85)', '--err': 'oklch(0.76 0.16 25)',
+      '--tk-key': b ? `oklch(0.9 0.1 ${h})` : 'oklch(0.78 0.13 300)', '--tk-str': b ? `oklch(0.8 0.12 ${h + 30})` : 'oklch(0.86 0.11 85)',
+      '--tk-num': b ? `oklch(0.85 0.1 ${h - 40})` : 'oklch(0.78 0.14 35)', '--tk-com': b ? `oklch(0.5 0.05 ${h})` : 'oklch(0.56 0.02 200)',
+      '--tk-fn': `oklch(0.85 0.13 ${h})`, '--tk-tag': `oklch(0.82 0.14 ${h})`, '--tk-attr': b ? `oklch(0.78 0.08 ${h})` : 'oklch(0.78 0.11 250)'
+    };
+  }
+
+  applyTheme() {
+    const th = THEMES[this.state.theme] || THEMES.abyss;
+    const v = this.palette(this.state.theme, this.state.hue);
+    v['--scan'] = String(th.scan);
+    v['--play'] = this.props.motion === false ? 'paused' : 'running';
+    const r = document.documentElement;
+    Object.keys(v).forEach(k => r.style.setProperty(k, v[k]));
+    r.style.colorScheme = th.dark ? 'dark' : 'light';
+  }
+
+  setCode(k, val) { this.setState(s => ({ code: { ...s.code, [k]: val } })); }
+
+  editKey(e, k) {
+    const ta = e.target, st = ta.selectionStart, en = ta.selectionEnd, v = ta.value;
+    let ins = null;
+    if (e.key === 'Tab') ins = '  ';
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const ls = v.lastIndexOf('\n', st - 1) + 1, cur = v.slice(ls, st);
+      ins = '\n' + ((cur.match(/^[ \t]*/) || [''])[0]) + (/[{(\[]\s*$/.test(cur) ? '  ' : '');
+    }
+    if (ins === null) return;
+    e.preventDefault();
+    this.setCode(k, v.slice(0, st) + ins + v.slice(en));
+    requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = st + ins.length; });
+  }
+
+  hl(k) {
+    const src = this.state.code[k], c = this.hlCache[k];
+    if (c && c.src === src) return c.el;
+    const el = React.createElement('pre', { style: { margin: 0, font: 'inherit', whiteSpace: 'pre' } }, ...hlNodes(src, k), ' ');
+    this.hlCache[k] = { src, el };
+    return el;
+  }
+
+  buildDoc(bridge) {
+    const { html, css, js } = this.state.code;
+    const S = '<' + 'script>', E = '<' + '/script>';
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="run" content="' + (this.runN++) + '"><style>' + css + '</style>' + (bridge ? S + BRIDGE + E : '') + '</head><body>' + html + S + js + E + '</body></html>';
+  }
+
+  run() {
+    this.setState({ logs: [], running: true });
+    clearTimeout(this.runT);
+    this.runT = setTimeout(() => this.setState({ running: false }), 120);
+    this.lastDoc = this.buildDoc(true);
+    if (this.frame) this.frame.srcdoc = this.lastDoc;
+    if (this.state.w < 760 && ['html', 'css', 'js'].includes(this.state.mobileTab)) this.setState({ mobileTab: 'output' });
+  }
+
+  pushLog(t, text) { this.setState(s => ({ logs: s.logs.concat({ t, text }).slice(-500) })); }
+
+  showToast(msg) {
+    clearTimeout(this.toastT);
+    this.setState({ toast: msg });
+    this.toastT = setTimeout(() => this.setState({ toast: '' }), 2000);
+  }
+
+  newRoom() {
+    if (this.state.warp) return;
+    this.setState({ warp: true, room: rid(), logs: [], themeOpen: false });
+    setTimeout(() => { this.setState({ page: 'room' }); window.scrollTo(0, 0); }, 650);
+    setTimeout(() => this.setState({ warp: false }), 1150);
+  }
+
+  toggleTab(k) {
+    if (this.state.w < 760) { this.setState({ mobileTab: k }); return; }
+    this.setState(s => {
+      const has = s.open.includes(k);
+      if (has && s.open.length === 1) return null;
+      const next = has ? s.open.filter(x => x !== k) : s.open.concat(k);
+      return { open: TABS.map(t => t.k).filter(x => next.includes(x)) };
+    });
+  }
+
+  renderVals() {
+    const s = this.state, mob = s.w < 760;
+    const vis = mob ? [s.mobileTab] : s.open;
+    const tabs = TABS.map((t, i) => {
+      const a = vis.includes(t.k);
+      return { ...t, n: i + 1, hint: 'Alt+' + (i + 1), onClick: () => this.toggleTab(t.k),
+        bg: a ? 'var(--bg2)' : 'transparent', color: a ? 'var(--text)' : 'var(--faint)',
+        border: a ? 'var(--line2)' : 'transparent', lift: a ? 'translateY(-1px)' : 'none',
+        shadow: a ? '0 4px 0 -1px var(--acc)' : 'none',
+        keyBg: a ? 'var(--acc)' : 'var(--bg3)', keyColor: a ? 'var(--acc-ink)' : 'var(--faint)',
+        mColor: a ? 'var(--acc-ink)' : 'var(--muted)' };
+    });
+    const editors = ['html', 'css', 'js'].map(k => ({
+      ...META[k], ...this.ed[k], value: s.code[k], display: vis.includes(k) ? 'flex' : 'none',
+      count: s.code[k].split('\n').length + ' ln', lines: s.code[k].split('\n').map((_, i) => i + 1).join('\n'), hl: this.hl(k)
+    }));
+    const LS = {
+      log: ['var(--text)', 'transparent', '', 'transparent'], info: ['var(--acc-t)', 'transparent', 'i', 'var(--acc)'],
+      warn: ['var(--warn)', 'oklch(0.85 0.13 85 / 0.07)', '!', 'var(--warn)'], error: ['var(--err)', 'oklch(0.7 0.18 25 / 0.08)', '×', 'var(--err)'],
+      input: ['var(--muted)', 'transparent', '❯', 'transparent'], result: ['var(--faint)', 'transparent', '←', 'transparent']
+    };
+    const logs = s.logs.map(l => { const st = LS[l.t] || LS.log; return { text: l.text, color: st[0], bg: st[1], glyph: st[2], edge: st[3] }; });
+    const heroCode = React.createElement('pre', { style: { margin: 0, font: 'inherit', whiteSpace: 'pre' } }, ...hlNodes(HERO.slice(0, s.typed), 'js'),
+      React.createElement('span', { key: 'c', style: { display: 'inline-block', width: '7px', height: '1.1em', verticalAlign: 'text-bottom', background: 'var(--acc)', marginLeft: '1px', animation: 'blink 1s steps(1) infinite' } }));
+    const th = THEMES[s.theme] || THEMES.abyss;
+    const mobIdx = Math.max(0, TABS.findIndex(t => t.k === s.mobileTab));
+    return {
+      isHome: s.page === 'home', isRoom: s.page === 'room', isMobile: mob, isDesktop: !mob, isWide: s.w >= 1100,
+      heroCode, heroOut: s.typed >= HERO.length ? 1 : 0, ticker: TICKER, features: FEATURES,
+      room: s.room, tabs, editors, logs, noLogs: logs.length === 0, logCount: logs.length,
+      cols: 'repeat(' + vis.length + ', minmax(0, 1fr))', openCount: vis.length,
+      pillX: (mobIdx * 100) + '%',
+      consoleDisplay: vis.includes('console') ? 'flex' : 'none', outputDisplay: vis.includes('output') ? 'flex' : 'none',
+      runFx: s.running ? 'scaleX(1)' : 'scaleX(0)', runFxO: s.running ? 0.35 : 0,
+      cin: s.cin, logRef: this.logRef, frameRef: this.frameRef,
+      onCin: e => this.setState({ cin: e.target.value }),
+      onCinKey: e => {
+        if (e.key !== 'Enter' || e.shiftKey) return;
+        e.preventDefault();
+        const code = s.cin.trim();
+        if (!code) return;
+        this.pushLog('input', code);
+        if (this.frame && this.frame.contentWindow) this.frame.contentWindow.postMessage({ __eval: code }, '*');
+        this.setState({ cin: '' });
+      },
+      clearLogs: () => this.setState({ logs: [] }),
+      run: () => this.run(),
+      newRoom: () => this.newRoom(),
+      goHome: () => this.setState({ page: 'home', typed: 0 }),
+      copyLink: () => {
+        try { navigator.clipboard && navigator.clipboard.writeText('https://codeshare.app/r/' + s.room).catch(() => {}); } catch (e) {}
+        this.showToast('Room link copied');
+      },
+      exportFile: () => {
+        const name = 'codeshare-' + s.room + '.html', a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([this.buildDoc(false)], { type: 'text/html' }));
+        a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        this.showToast('Exported ' + name);
+      },
+      openTheme: () => this.setState({ themeOpen: true }),
+      closeTheme: () => this.setState({ themeOpen: false }),
+      themeOpen: s.themeOpen, themeName: th.name,
+      themes: Object.keys(THEMES).map(k => {
+        const p = this.palette(k, s.hue);
+        return { name: THEMES[k].name, note: THEMES[k].note, onClick: () => this.setState({ theme: k }),
+          bg: p['--bg2'], text: p['--text'], acc: p['--acc'], ink: p['--acc-ink'],
+          ring: s.theme === k ? 'var(--acc)' : 'var(--line2)' };
+      }),
+      hues: Object.keys(HUES).map(k => ({ name: HUES[k][0], onClick: () => this.setState({ hue: k }),
+        sw: `oklch(0.78 0.13 ${HUES[k][1]})`,
+        ring: s.hue === k ? '0 0 0 2px var(--bg), 0 0 0 4px var(--text)' : 'none' })),
+      hasToast: !!s.toast, toast: s.toast, toastBottom: mob && s.page === 'room' ? '96px' : '28px',
+      warp: s.warp
+    };
+  }
+}
+</script>
+</body>
+</html>
