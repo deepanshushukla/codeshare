@@ -43,6 +43,8 @@ export type Snippet = {
   errors?: string[];
   // selector -> exact text the Output pane must show.
   text?: Record<string, string>;
+  // Python: how many plots (matplotlib figures) the Output pane must show.
+  plots?: number;
   // Valid code the typo checker can't know about (e.g. deliberate error demos).
   skipLint?: boolean;
 };
@@ -396,5 +398,40 @@ print(tabulate([["a", 1]], tablefmt="plain"))`,
     python: `print("never runs")`,
     logs: [],
     errors: ['Could not install', 'this-package-does-not-exist-codeshare'],
+  },
+  {
+    name: 'matplotlib: plt.show() draws into the Output pane, after earlier prints',
+    requirements: 'matplotlib',
+    python: `import matplotlib.pyplot as plt
+
+print("drawing")
+plt.plot([1, 2, 3], [1, 4, 9])
+plt.title("Squares")
+plt.show()
+print("done")`,
+    logs: ['drawing', 'done'],
+    plots: 1,
+    text: { '#__cs_terminal': 'drawing\ndone\n' },
+  },
+  {
+    name: 'matplotlib: figures never shown still appear, like Jupyter',
+    requirements: 'matplotlib\nnumpy',
+    python: `import numpy as np
+import matplotlib.pyplot as plt
+
+x = np.linspace(0, 6.28, 50)
+fig, (a, b) = plt.subplots(1, 2)
+a.plot(x, np.sin(x))
+b.bar(["x", "y"], [3, 5])
+plt.figure()
+plt.scatter([1, 2], [2, 1])`,
+    logs: [],
+    plots: 2,
+  },
+  {
+    name: 'matplotlib without listing it hints at the Packages tab',
+    python: `import matplotlib.pyplot as plt`,
+    logs: [],
+    errors: ["No module named 'matplotlib'", 'add "matplotlib" to the Packages tab'],
   },
 ];

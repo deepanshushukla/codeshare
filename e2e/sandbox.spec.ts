@@ -77,6 +77,13 @@ async function check(page: Page, doc: string, snippet: Snippet, timeout = 10_000
   }
 
   await expect.poll(async () => (await relayed(page)).logs, { timeout }).toEqual(snippet.logs);
+  if (snippet.plots !== undefined) {
+    await expect(frame.locator('#__cs_terminal img.plot')).toHaveCount(snippet.plots);
+    // Each plot really is an image that decoded, not a broken one.
+    for (const img of await frame.locator('#__cs_terminal img.plot').all()) {
+      await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
+    }
+  }
   for (const [selector, text] of Object.entries(snippet.text ?? {})) {
     await expect(frame.locator(selector)).toHaveText(text);
   }

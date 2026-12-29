@@ -4,7 +4,15 @@ import { SANDBOX_PERMISSIONS, buildPythonSandboxDocument, buildReactSandboxDocum
 type Props =
   | { sessionType?: 'web'; html: string; css: string; js: string; runToken: number; onWindowReady: (win: Window | null) => void }
   | { sessionType: 'react'; appJsx: string; componentsJsx: string; reactCss: string; runToken: number; onWindowReady: (win: Window | null) => void }
-  | { sessionType: 'python'; pythonCode: string; pythonPackages: string; runToken: number; onWindowReady: (win: Window | null) => void };
+  | {
+      sessionType: 'python';
+      pythonCode: string;
+      pythonPackages: string;
+      runToken: number;
+      onWindowReady: (win: Window | null) => void;
+      // A Run drew a matplotlib plot (not a quiet replay).
+      onPlot?: () => void;
+    };
 
 // SECURITY: this is the single place user-authored JS runs. `srcDoc` is
 // parsed by the browser into a brand-new, separately-sandboxed document --
@@ -42,7 +50,11 @@ type PageProps = Exclude<Props, PythonProps>;
 // A frame that mounts after a Run (moving between the off-screen mount and
 // the visible Output pane) replays that run quietly, into its own terminal
 // only, so the Output pane shows the result without doubling the Console.
-function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady }: PythonProps) {
+function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady, onPlot }: PythonProps) {
+  const onPlotRef = useRef(onPlot);
+  useEffect(() => {
+    onPlotRef.current = onPlot;
+  }, [onPlot]);
   // The code a Run sends: whatever is current at that moment (this effect
   // is declared before the Run effect below, so it has already updated).
   const latest = useRef({ pythonCode, pythonPackages });
@@ -75,8 +87,9 @@ function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady
 
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
-      if (event.source !== frameWindowRef.current || event.data?.type !== 'python-state') return;
-      executingRef.current = Boolean(event.data.executing);
+      if (event.source !== frameWindowRef.current) return;
+      if (event.data?.type === 'python-state') executingRef.current = Boolean(event.data.executing);
+      else if (event.data?.type === 'python-plot' && !event.data.quiet) onPlotRef.current?.();
     }
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);

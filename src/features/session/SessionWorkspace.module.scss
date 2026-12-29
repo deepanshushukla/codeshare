@@ -84,3 +84,10 @@
   height: 768px;
   pointer-events: none;
 }
+
+// Python rooms: the always-mounted Output frame, laid over the Output pane's
+// slot (top/left/width/height set inline from the slot's box).
+.frameOverlay {
+  position: fixed;
+  background: #fff;
+}

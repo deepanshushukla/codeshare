@@ -1,3 +1,4 @@
+import { PLOT_BACKEND_DIR, PLOT_BACKEND_MODULE, PLOT_BACKEND_SOURCE, PLOT_RESET, PLOT_SETUP, PLOT_SHOW_REMAINING } from './pythonPlots';
 // Builds the HTML document rendered inside the sandboxed output <iframe>.
 //
 // SECURITY: this is the ONLY place in the app where user-authored JS is
@@ -631,6 +632,31 @@ const PYTHON_RUNNER_SCRIPT = `
   }
   var stdout = lineWriter(out);
   var stderr = lineWriter(err);
+
+  // Called from the matplotlib backend with each figure as a base64 PNG
+  // rendered at "scale" times the size; shown at 1x so it stays sharp.
+  var plotCount = 0;
+  window.__csPlot = function (base64, scale) {
+    stdout.flush();
+    stderr.flush();
+    plotCount++;
+    var img = document.createElement('img');
+    img.className = 'plot';
+    img.alt = 'Plot ' + plotCount;
+    img.onload = function () { img.style.width = img.naturalWidth / (scale || 1) + 'px'; };
+    img.src = 'data:image/png;base64,' + base64;
+    terminalEl.appendChild(img);
+    terminalEl.hidden = false;
+    if (!quiet) console.info('Plot ' + plotCount + ' is in the Output tab.');
+    parent.postMessage({ type: 'python-plot', quiet: quiet }, '*');
+  };
+  function runQuietly(code) {
+    try {
+      pyodide.runPython(code);
+    } catch (e) {
+      // Best effort: a figure that can't render shouldn't hide the program's result.
+    }
+  }
   var silent = { batched: function () {} };
 
   var pyodide = null;
@@ -639,6 +665,14 @@ const PYTHON_RUNNER_SCRIPT = `
     if (!loading) {
       loading = loadPyodide({ indexURL: config.indexURL, stdout: function () {}, stderr: function () {} }).then(function (py) {
         pyodide = py;
+        // matplotlib: plt.show() draws into the Output pane (see pythonPlots.ts).
+        try {
+          py.FS.mkdirTree(config.plots.dir);
+          py.FS.writeFile(config.plots.dir + '/' + config.plots.module + '.py', config.plots.source);
+          py.runPython(config.plots.setup);
+        } catch (e) {
+          // Plots won't render, but everything else still works.
+        }
         // input(): the prompt text is whatever was printed without a newline.
         py.setStdin({
           stdin: function () {
@@ -756,17 +790,23 @@ const PYTHON_RUNNER_SCRIPT = `
       if (lastNamespace) lastNamespace.destroy();
       lastNamespace = pyodide.globals.get('dict')();
       lastNamespace.set('__name__', '__main__');
+      plotCount = 0;
+      runQuietly(config.plots.reset);
       setStatus('running', 'Running main.py…');
       reportExecuting(true);
       try {
         await pyodide.runPythonAsync(code, { globals: lastNamespace, filename: 'main.py' });
+        runQuietly(config.plots.showRemaining);
         flushAll();
         setStatus('done', 'Finished in ' + ((Date.now() - started) / 1000).toFixed(1) + ' s');
         if (!terminalEl.hasChildNodes()) toTerminal('muted', '(no output -- use print() to show something)');
       } catch (e) {
         flushAll();
+        // Figures drawn before the error still show, after the traceback.
+        var traceback = cleanPythonTraceback(e && e.message ? e.message : String(e));
         setStatus('error', 'Stopped with an error');
-        failure(cleanPythonTraceback(e && e.message ? e.message : String(e)));
+        failure(traceback);
+        runQuietly(config.plots.showRemaining);
       }
     } finally {
       running = false;
@@ -828,7 +868,15 @@ const PYTHON_RUNNER_SCRIPT = `
  * waits for `python-run` messages.
  */
 export function buildPythonSandboxDocument(code: string, requirements: string): string {
-  const config = JSON.stringify({ code, requirements, indexURL: PYODIDE_INDEX_URL }).replace(/<\/script/gi, '<\\/script');
+  const plots = {
+    dir: PLOT_BACKEND_DIR,
+    module: PLOT_BACKEND_MODULE,
+    source: PLOT_BACKEND_SOURCE,
+    setup: PLOT_SETUP,
+    reset: PLOT_RESET,
+    showRemaining: PLOT_SHOW_REMAINING,
+  };
+  const config = JSON.stringify({ code, requirements, indexURL: PYODIDE_INDEX_URL, plots }).replace(/<\/script/gi, '<\\/script');
   const loader = `<script src="${PYODIDE_INDEX_URL}pyodide.js" crossorigin="anonymous"></script>`;
   return `<!DOCTYPE html>
 <html>
@@ -843,6 +891,7 @@ export function buildPythonSandboxDocument(code: string, requirements: string): 
       #__cs_terminal { margin: 0; white-space: pre-wrap; word-break: break-word; }
       #__cs_terminal .err { color: #e05252; }
       #__cs_terminal .muted { opacity: 0.6; }
+      #__cs_terminal img.plot { display: block; max-width: 100%; height: auto; margin: 8px 0; }
     </style>
     ${loader}
   </head>

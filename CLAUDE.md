@@ -129,6 +129,13 @@ shipped with a green Vitest suite). The guard is `src/test/snippetCorpus.ts`:
   stderr -> warnings, tracebacks -> runtime errors (cleaned by
   `cleanPythonTraceback`, which points missing modules at the Packages tab).
   After a run the Console input evaluates Python in main.py's namespace.
+- The runtime is warm: the room's Output frame loads Pyodide on open and stays
+  mounted at one DOM spot for the room's life (`PythonSessionWorkspace` lays it
+  over the Output pane's slot; moving an iframe reloads it). Run posts
+  `python-run`; each run gets a fresh `__main__`, packages install once.
+- matplotlib: `src/lib/pythonPlots.ts` is a backend selected via MPLBACKEND;
+  `plt.show()` (and unshown figures at the end of a run) become PNGs in the
+  Output pane, which opens itself on a run's first plot.
 - `export.ts` pins the same Pyodide URL separately; bump both together.
 - `PYTHON_SNIPPETS` in the corpus run in real Chrome (they download Pyodide,
   so they need network and are slower).

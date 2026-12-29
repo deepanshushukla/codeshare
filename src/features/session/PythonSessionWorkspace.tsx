@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { useSession, type ConnectionStatus } from './useSession';
 import { useSessionChannel } from './useSessionChannel';
@@ -95,10 +95,61 @@ export default function PythonSessionWorkspace({
   }
 
   const outputVisible = isMobile ? mobileTab === 'output' : tabs.output;
-  const outputMounted = isMobile ? mobileTab === 'console' || mobileTab === 'output' : tabs.console || tabs.output;
+
+  // The one sandboxed iframe -- and the Python inside it -- stays mounted at a
+  // fixed spot in the DOM for the life of the room: moving an iframe reloads
+  // it, which would restart Python and reinstall every package each time the
+  // Output pane opened. When the pane is visible it leaves an empty slot, and
+  // the frame is laid over that slot (position: fixed, kept in sync with the
+  // slot's box); otherwise it sits off-screen, still running the Console.
+  const [frameSlot, setFrameSlot] = useState<HTMLDivElement | null>(null);
+  const [slotRect, setSlotRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!frameSlot) {
+      setSlotRect(null);
+      return;
+    }
+    const measure = () => {
+      const r = frameSlot.getBoundingClientRect();
+      setSlotRect((prev) =>
+        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
+          ? prev
+          : { top: r.top, left: r.left, width: r.width, height: r.height },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frameSlot);
+    observer.observe(document.documentElement);
+    window.addEventListener('resize', measure);
+    // Panes scale in when they open (a transform, which ResizeObserver
+    // doesn't see), so measure again once that animation settles.
+    window.addEventListener('animationend', measure, true);
+    window.addEventListener('transitionend', measure, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('animationend', measure, true);
+      window.removeEventListener('transitionend', measure, true);
+    };
+    // Other panes opening/closing can move the slot without resizing it.
+  }, [frameSlot, tabs, isMobile]);
+
+  // The first plot of a run opens the Output pane (closed by default, since
+  // text output is already in the Console). On mobile, only when the user is
+  // on the Console -- where a Run takes them -- not mid-edit.
+  const outputOpen = tabs.output;
+  const handlePlot = useCallback(() => {
+    if (isMobile) {
+      setMobileTab((current) => (current === 'console' ? 'output' : current));
+    } else if (!outputOpen) {
+      toggleTab('output');
+    }
+  }, [isMobile, outputOpen, toggleTab]);
 
   const outputFrameProps = {
     sessionType: 'python' as const,
+    onPlot: handlePlot,
     pythonCode: python_code,
     pythonPackages: python_packages,
     runToken,
@@ -106,13 +157,20 @@ export default function PythonSessionWorkspace({
       iframeWindowRef.current = win;
     },
   };
-  const visibleOutput = outputMounted && outputVisible ? <OutputPane {...outputFrameProps} onRun={handleRun} /> : null;
-  const offscreenOutput =
-    outputMounted && !outputVisible ? (
-      <div className={styles.offscreenOutput} aria-hidden="true">
-        <OutputFrame {...outputFrameProps} />
-      </div>
-    ) : null;
+  const visibleOutput = outputVisible ? (
+    <OutputPane {...outputFrameProps} onRun={handleRun} frameSlot={setFrameSlot} />
+  ) : null;
+  const overlay = outputVisible && slotRect;
+  const persistentOutput = (
+    <div
+      className={overlay ? styles.frameOverlay : styles.offscreenOutput}
+      aria-hidden={overlay ? undefined : true}
+      // Before the first Run the pane's own "Press Run" hint shows through.
+      style={overlay ? { ...slotRect, visibility: runToken === 0 ? 'hidden' : 'visible' } : undefined}
+    >
+      <OutputFrame {...outputFrameProps} />
+    </div>
+  );
 
   const bannerStatus: ConnectionStatus = connectionStatus;
   const openCount = PYTHON_TAB_KEYS.filter((key) => tabs[key]).length;
@@ -178,7 +236,7 @@ export default function PythonSessionWorkspace({
       )}
       {!isMobile && <StatusBar openCount={openCount} status={bannerStatus} paneCount={PYTHON_TAB_KEYS.length} />}
       {isMobile && <PythonMobileTabBar active={mobileTab} onSelect={setMobileTab} />}
-      {offscreenOutput}
+      {persistentOutput}
     </div>
   );
 }

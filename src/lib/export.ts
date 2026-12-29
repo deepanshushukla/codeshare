@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { PLOT_BACKEND_DIR, PLOT_BACKEND_MODULE, PLOT_BACKEND_SOURCE, PLOT_SETUP, PLOT_SHOW_REMAINING } from './pythonPlots';
 
 export type ExportContent = { html: string; css: string; js: string };
 
@@ -117,13 +118,17 @@ const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
  * connection (Pyodide and packages come from jsDelivr/PyPI).
  */
 export function buildPythonHtmlFile({ pythonCode, pythonPackages }: PythonExportContent): string {
-  const config = JSON.stringify({ code: pythonCode, requirements: pythonPackages }).replace(/<\/script/gi, '<\\/script');
+  const config = JSON.stringify({
+    code: pythonCode,
+    requirements: pythonPackages,
+    plots: { dir: PLOT_BACKEND_DIR, module: PLOT_BACKEND_MODULE, source: PLOT_BACKEND_SOURCE, setup: PLOT_SETUP, showRemaining: PLOT_SHOW_REMAINING },
+  }).replace(/<\/script/gi, '<\\/script');
   return `<!DOCTYPE html>
 <html>
   <head>
     <meta charset="utf-8">
     <title>main.py</title>
-    <style>body { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 1rem; } .err { color: #c62828; }</style>
+    <style>body { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 1rem; } .err { color: #c62828; } img { display: block; max-width: 100%; margin: 8px 0; }</style>
     <script src="${PYODIDE_INDEX_URL}pyodide.js"></script>
   </head>
   <body>
@@ -140,6 +145,16 @@ export function buildPythonHtmlFile({ pythonCode, pythonPackages }: PythonExport
         }
         try {
           var pyodide = await loadPyodide({ indexURL: '${PYODIDE_INDEX_URL}' });
+          // matplotlib: plt.show() draws into the page (see pythonPlots.ts).
+          window.__csPlot = function (base64, scale) {
+            var img = document.createElement('img');
+            img.onload = function () { img.style.width = img.naturalWidth / (scale || 1) + 'px'; };
+            img.src = 'data:image/png;base64,' + base64;
+            out.appendChild(img);
+          };
+          pyodide.FS.mkdirTree(config.plots.dir);
+          pyodide.FS.writeFile(config.plots.dir + '/' + config.plots.module + '.py', config.plots.source);
+          pyodide.runPython(config.plots.setup);
           var packages = config.requirements
             .split('\\n')
             .map(function (l) { return l.replace(/(^|\\s)#.*$/, '').trim(); })
@@ -153,6 +168,7 @@ export function buildPythonHtmlFile({ pythonCode, pythonPackages }: PythonExport
           pyodide.setStdout({ batched: function (t) { write(t); } });
           pyodide.setStderr({ batched: function (t) { write(t, 'err'); } });
           await pyodide.runPythonAsync(config.code, { filename: 'main.py' });
+          pyodide.runPython(config.plots.showRemaining);
         } catch (e) {
           write(String(e && e.message ? e.message : e), 'err');
         }
