@@ -216,6 +216,17 @@ test('renders each feature with its index and tag', () => {
   expect(screen.getByText('Remote pair programming')).toBeInTheDocument();
 });
 
+test('the features include Python, and the count matches the cards', () => {
+  const { container } = renderLanding();
+  expect(screen.getByRole('heading', { level: 3, name: 'Run Python' })).toBeInTheDocument();
+  expect(screen.getByText(/numpy, pandas or matplotlib/)).toBeInTheDocument();
+  const cards = container.querySelectorAll(`.${styles.featureCard}`);
+  expect(screen.getByText(`${cards.length} use cases`)).toBeInTheDocument();
+  // Numbered 01..N in order, so a new card can't leave a gap or a duplicate.
+  const indexes = Array.from(container.querySelectorAll(`.${styles.featureIndex}`)).map((el) => el.textContent);
+  expect(indexes).toEqual(Array.from({ length: cards.length }, (_, i) => String(i + 1).padStart(2, '0')));
+});
+
 test('the bottom CTA is also a real link, and the footer shows the 2026 copyright', () => {
   renderLanding();
   const links = screen.getAllByRole('link', { name: /create new room/i });

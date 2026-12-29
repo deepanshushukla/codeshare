@@ -89,6 +89,13 @@ const FEATURES = [
   },
   {
     n: '10',
+    title: 'Run Python',
+    description:
+      'Start a Python room: list packages like numpy, pandas or matplotlib, press Run, and see output and plots in the browser — nothing to install.',
+    tag: 'python',
+  },
+  {
+    n: '11',
     title: 'Take a break',
     description: 'Stuck, waiting on a teammate, or offline? Play a quick game right in the room and chase the global best.',
     tag: 'play',
@@ -695,7 +702,7 @@ export default function Landing() {
       <section className={styles.features}>
         <div className={styles.featuresHeader}>
           <h2>Let&rsquo;s code together</h2>
-          <span className={styles.featuresCount}>10 use cases</span>
+          <span className={styles.featuresCount}>{FEATURES.length} use cases</span>
         </div>
         <div className={styles.featureGrid}>
           {FEATURES.map(({ n, title, description, tag }) => (
