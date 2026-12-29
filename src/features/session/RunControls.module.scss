@@ -58,3 +58,11 @@
     display: none;
   }
 }
+
+// While a Python program runs, the same button stops it. Red, so it reads as
+// a different action than Run at a glance.
+.stop {
+  background: var(--err);
+  border-color: var(--err);
+  color: var(--acc-ink);
+}

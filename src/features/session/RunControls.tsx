@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Play } from 'lucide-react';
+import { Play, Square } from 'lucide-react';
 import { runShortcutLabel } from '../../lib/platform';
 import styles from './RunControls.module.scss';
 import { isFromOwnFrame } from '../../lib/frameMessages';
@@ -9,7 +9,17 @@ import { isFromOwnFrame } from '../../lib/frameMessages';
 // `runToken` -- there is no code execution here at all, dynamic or
 // otherwise. The actual user JS only ever runs inside the sandboxed
 // <iframe> built in sandbox.ts / OutputFrame.tsx.
-export default function RunControls({ onRun }: { onRun: () => void }) {
+export default function RunControls({
+  onRun,
+  onStop,
+  running = false,
+}: {
+  onRun: () => void;
+  // Python rooms: while a program runs, the button stops it instead. The
+  // Run shortcut still runs (which restarts a running program).
+  onStop?: () => void;
+  running?: boolean;
+}) {
   // The flash is a one-shot sweep across the button. `flashing` mounts the
   // overlay and `onAnimationEnd` unmounts it again; `flashKey` exists so a
   // second click *while the first sweep is still running* remounts the
@@ -56,6 +66,21 @@ export default function RunControls({ onRun }: { onRun: () => void }) {
   }, [handleRun]);
 
   const shortcut = runShortcutLabel();
+
+  if (running && onStop) {
+    return (
+      <button
+        type="button"
+        className={`${styles.button} ${styles.stop}`}
+        onClick={onStop}
+        aria-label="Stop"
+        title={`Stop the running program (${shortcut.text} runs it again)`}
+      >
+        <Square size={11} className={styles.icon} fill="currentColor" />
+        <span className={styles.label}>Stop</span>
+      </button>
+    );
+  }
 
   return (
     <button

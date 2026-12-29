@@ -147,9 +147,18 @@ export default function PythonSessionWorkspace({
     }
   }, [isMobile, outputOpen, toggleTab]);
 
+  // Stop: shown in place of Run while a program runs. Replacing the frame is
+  // the only way to end a loop that never yields (Python can't be
+  // interrupted from outside its thread here).
+  const [running, setRunning] = useState(false);
+  const [stopToken, setStopToken] = useState(0);
+  const handleStop = useCallback(() => setStopToken((t) => t + 1), []);
+
   const outputFrameProps = {
     sessionType: 'python' as const,
     onPlot: handlePlot,
+    onBusyChange: setRunning,
+    stopToken,
     pythonCode: python_code,
     pythonPackages: python_packages,
     runToken,
@@ -206,6 +215,8 @@ export default function PythonSessionWorkspace({
         name={name}
         onNameChange={setName}
         onRun={handleRun}
+        onStop={handleStop}
+        running={running}
         exportContent={{ sessionType: 'python', pythonCode: python_code, pythonPackages: python_packages }}
         isPrivate={isPrivate}
         isOwner={ownerId !== null && ownerId === userId}

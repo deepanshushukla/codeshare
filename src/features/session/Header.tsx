@@ -41,6 +41,9 @@ type Props = {
   name: string;
   onNameChange: (n: string) => void;
   onRun: () => void;
+  // Python rooms: a Stop button replaces Run while the program runs.
+  onStop?: () => void;
+  running?: boolean;
   exportContent: RoomExportContent;
   // Owner-only privacy toggle. `isOwner` is already resolved by the caller
   // (ownerId === currentUserId, computed in SessionWorkspace/
@@ -67,6 +70,8 @@ export default function Header({
   name,
   onNameChange,
   onRun,
+  onStop,
+  running,
   exportContent,
   isPrivate,
   isOwner,
@@ -196,7 +201,7 @@ export default function Header({
         <SupportButton variant="room" />
         <BreakButton />
         <UsersMenu users={users} currentUserId={currentUserId} name={name} onNameChange={onNameChange} isWide={isWide} />
-        <RunControls onRun={onRun} />
+        <RunControls onRun={onRun} onStop={onStop} running={running} />
         <RoomMenu
           exportContent={exportContent}
           themeName={themeName}

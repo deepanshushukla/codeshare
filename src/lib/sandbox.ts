@@ -604,10 +604,11 @@ const PYTHON_RUNNER_SCRIPT = `
     if (!quiet) parent.postMessage({ type: 'runtime-error', message: text }, '*');
     toTerminal('err', text);
   }
-  // True only while user code itself runs: that's the one state a Run can't
-  // wait out (the loop may never end), so the parent replaces the frame.
-  function reportExecuting(executing) {
-    parent.postMessage({ type: 'python-state', executing: executing }, '*');
+  // 'preparing' (loading Python / installing packages), 'executing' (user
+  // code) or 'idle'. The parent shows Stop while not idle, and a Run during
+  // 'executing' replaces the frame -- that loop may never end.
+  function reportState(state) {
+    parent.postMessage({ type: 'python-state', state: state, executing: state === 'executing' }, '*');
   }
 
   // stdout/stderr arrive as raw bytes; lines are relayed whole so print()
@@ -672,6 +673,14 @@ const PYTHON_RUNNER_SCRIPT = `
           py.runPython(config.plots.setup);
         } catch (e) {
           // Plots won't render, but everything else still works.
+        }
+        // Line-buffered like a terminal: by default Python holds output in an
+        // 8 KB block when it isn't writing to a tty, so a program stuck in a
+        // loop showed none of what it printed before (or inside) the loop.
+        try {
+          py.runPython('import sys\\nsys.stdout.reconfigure(line_buffering=True)\\nsys.stderr.reconfigure(line_buffering=True)');
+        } catch (e) {
+          // Output still arrives, just at the end of the run.
         }
         // input(): the prompt text is whatever was printed without a newline.
         py.setStdin({
@@ -772,6 +781,7 @@ const PYTHON_RUNNER_SCRIPT = `
   async function run(code, requirements, isQuiet) {
     running = true;
     quiet = Boolean(isQuiet);
+    reportState('preparing');
     terminalEl.textContent = '';
     terminalEl.hidden = true;
     var started = Date.now();
@@ -793,7 +803,7 @@ const PYTHON_RUNNER_SCRIPT = `
       plotCount = 0;
       runQuietly(config.plots.reset);
       setStatus('running', 'Running main.py…');
-      reportExecuting(true);
+      reportState('executing');
       try {
         await pyodide.runPythonAsync(code, { globals: lastNamespace, filename: 'main.py' });
         runQuietly(config.plots.showRemaining);
@@ -811,7 +821,7 @@ const PYTHON_RUNNER_SCRIPT = `
     } finally {
       running = false;
       quiet = false;
-      reportExecuting(false);
+      reportState('idle');
       if (queued) {
         var next = queued;
         queued = null;
@@ -847,7 +857,17 @@ const PYTHON_RUNNER_SCRIPT = `
   };
 
   window.addEventListener('message', function (event) {
-    if (event.source !== parent || !event.data || event.data.type !== 'python-run') return;
+    if (event.source !== parent || !event.data) return;
+    // This frame replaced one whose program the user stopped.
+    if (event.data.type === 'python-stopped') {
+      setStatus('stopped', 'Stopped');
+      console.info('Stopped main.py. Press Run to start it again.');
+      // A loop that never pauses can't hand anything back until it ends, so
+      // whatever it printed was lost with the frame. Say how to see it live.
+      console.info('Tip: a long loop shows its output as it goes if it pauses with "await asyncio.sleep(0.1)" (time.sleep does not pause in the browser).');
+      return;
+    }
+    if (event.data.type !== 'python-run') return;
     var request = { code: String(event.data.code || ''), requirements: String(event.data.requirements || ''), quiet: Boolean(event.data.quiet) };
     // Still loading Python or installing packages: run the latest code next.
     if (running) queued = request;
@@ -888,6 +908,7 @@ export function buildPythonSandboxDocument(code: string, requirements: string): 
       #__cs_status:empty { display: none; }
       #__cs_status[data-state="done"]::before { content: "✓ "; color: #2da44e; }
       #__cs_status[data-state="error"]::before { content: "✗ "; color: #e05252; }
+      #__cs_status[data-state="stopped"]::before { content: "■ "; color: #e05252; }
       #__cs_terminal { margin: 0; white-space: pre-wrap; word-break: break-word; }
       #__cs_terminal .err { color: #e05252; }
       #__cs_terminal .muted { opacity: 0.6; }

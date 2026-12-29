@@ -12,6 +12,10 @@ type Props =
       onWindowReady: (win: Window | null) => void;
       // A Run drew a matplotlib plot (not a quiet replay).
       onPlot?: () => void;
+      // True while a run is loading/installing/executing (the header shows Stop).
+      onBusyChange?: (busy: boolean) => void;
+      // Bumped by Stop: the frame (and the program stuck in it) is replaced.
+      stopToken?: number;
     };
 
 // SECURITY: this is the single place user-authored JS runs. `srcDoc` is
@@ -50,11 +54,21 @@ type PageProps = Exclude<Props, PythonProps>;
 // A frame that mounts after a Run (moving between the off-screen mount and
 // the visible Output pane) replays that run quietly, into its own terminal
 // only, so the Output pane shows the result without doubling the Console.
-function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady, onPlot }: PythonProps) {
+function PythonOutputFrame({
+  pythonCode,
+  pythonPackages,
+  runToken,
+  onWindowReady,
+  onPlot,
+  onBusyChange,
+  stopToken = 0,
+}: PythonProps) {
   const onPlotRef = useRef(onPlot);
+  const onBusyChangeRef = useRef(onBusyChange);
   useEffect(() => {
     onPlotRef.current = onPlot;
-  }, [onPlot]);
+    onBusyChangeRef.current = onBusyChange;
+  }, [onPlot, onBusyChange]);
   // The code a Run sends: whatever is current at that moment (this effect
   // is declared before the Run effect below, so it has already updated).
   const latest = useRef({ pythonCode, pythonPackages });
@@ -70,13 +84,18 @@ function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady
   const srcDoc = useMemo(() => buildPythonSandboxDocument('', ''), []);
   const frameWindowRef = useRef<Window | null>(null);
   const executingRef = useRef(false);
-  // A run waiting for the frame to load: 'loud' (a real Run) or 'quiet' (replay).
-  const pendingRef = useRef<'loud' | 'quiet' | null>(runToken > 0 ? 'quiet' : null);
+  // What to send once the frame loads: a run ('loud' -- a real Run -- or
+  // 'quiet', a replay), or the notice that the previous program was stopped.
+  const pendingRef = useRef<'loud' | 'quiet' | 'stopped' | null>(runToken > 0 ? 'quiet' : null);
 
-  const post = useCallback((mode: 'loud' | 'quiet') => {
+  const post = useCallback((mode: 'loud' | 'quiet' | 'stopped') => {
     const win = frameWindowRef.current;
     if (!win) {
       pendingRef.current = mode;
+      return;
+    }
+    if (mode === 'stopped') {
+      win.postMessage({ type: 'python-stopped' }, '*');
       return;
     }
     win.postMessage(
@@ -88,26 +107,39 @@ function PythonOutputFrame({ pythonCode, pythonPackages, runToken, onWindowReady
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
       if (event.source !== frameWindowRef.current) return;
-      if (event.data?.type === 'python-state') executingRef.current = Boolean(event.data.executing);
+      if (event.data?.type === 'python-state') {
+        executingRef.current = Boolean(event.data.executing);
+        onBusyChangeRef.current?.(event.data.state !== 'idle');
+      }
       else if (event.data?.type === 'python-plot' && !event.data.quiet) onPlotRef.current?.();
     }
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
+  // Throws the frame away (with whatever program is stuck in it) and loads a
+  // fresh one, which then receives `next`.
+  const replaceFrame = useCallback((next: 'loud' | 'stopped') => {
+    executingRef.current = false;
+    onBusyChangeRef.current?.(false);
+    pendingRef.current = next;
+    frameWindowRef.current = null;
+    onWindowReadyRef.current(null);
+    setGeneration((g) => g + 1);
+  }, []);
+
   const firstRunToken = useRef(runToken);
   useEffect(() => {
     if (runToken === 0 || runToken === firstRunToken.current) return;
-    if (executingRef.current) {
-      executingRef.current = false;
-      pendingRef.current = 'loud';
-      frameWindowRef.current = null;
-      onWindowReadyRef.current(null);
-      setGeneration((g) => g + 1);
-      return;
-    }
-    post('loud');
-  }, [runToken, post]);
+    if (executingRef.current) replaceFrame('loud');
+    else post('loud');
+  }, [runToken, post, replaceFrame]);
+
+  const firstStopToken = useRef(stopToken);
+  useEffect(() => {
+    if (stopToken === firstStopToken.current) return;
+    replaceFrame('stopped');
+  }, [stopToken, replaceFrame]);
 
   useEffect(
     () => () => {

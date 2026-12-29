@@ -50,3 +50,29 @@ describe('RunControls', () => {
     expect(onRun).not.toHaveBeenCalled();
   });
 });
+
+describe('RunControls: Stop (Python rooms)', () => {
+  test('while running, the button is Stop and stops instead of running', () => {
+    const onRun = vi.fn();
+    const onStop = vi.fn();
+    render(<RunControls onRun={onRun} onStop={onStop} running />);
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    act(() => screen.getByRole('button', { name: 'Stop' }).click());
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  test('the Run shortcut still runs (restarting) while running', () => {
+    const onRun = vi.fn();
+    render(<RunControls onRun={onRun} onStop={() => {}} running />);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
+    });
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  test('without onStop (Web/React rooms) it stays a Run button', () => {
+    render(<RunControls onRun={() => {}} running />);
+    expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy();
+  });
+});
