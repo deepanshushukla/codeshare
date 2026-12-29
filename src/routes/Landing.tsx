@@ -98,7 +98,7 @@ const FEATURES = [
 // The ticker is rendered as this list twice back-to-back so @keyframes
 // marquee's -50% translate loops seamlessly. Every item -- including the last
 // of each half, i.e. the looping seam -- gets a trailing diamond separator.
-const TICKER_WORDS = ['HTML', 'CSS', 'JavaScript', 'React', 'Console', 'Output', 'One link'];
+const TICKER_WORDS = ['HTML', 'CSS', 'JavaScript', 'React', 'Python', 'Console', 'Output', 'One link'];
 
 // `?private=0|1` is always present (not just when private) -- SessionRoute
 // reads it as an explicit hint for a room that doesn't exist yet (see its

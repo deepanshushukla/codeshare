@@ -1,7 +1,7 @@
 // Hero orbit visual -- translated from the design handoff
 // (`design_handoff_codeshare/CodeShare v2.dc.html` lines 89-113): a static
 // outer ring, a slowly spinning tick ring, a breathing glow, a layer of
-// three orbiting file-type chips (counter-rotated so they stay upright),
+// four orbiting file-type chips (counter-rotated so they stay upright),
 // and a center "editor" card with a typing animation.
 
 .orbit {
@@ -73,14 +73,20 @@
     top: 0;
   }
 
+  // Four chips, a quarter turn apart on the ring.
   &[data-slot='right'] {
-    left: 93.3%;
-    top: 75%;
+    left: 100%;
+    top: 50%;
+  }
+
+  &[data-slot='bottom'] {
+    left: 50%;
+    top: 100%;
   }
 
   &[data-slot='left'] {
-    left: 6.7%;
-    top: 75%;
+    left: 0;
+    top: 50%;
   }
 }
 
@@ -92,6 +98,9 @@
   background: var(--bg2);
   border: 1px solid var(--line2);
   font: 600 13px var(--font-mono);
+  // A slot at the ring's right edge (left: 100%) leaves no room to its
+  // right, so without this a label with a space ("{ css }") wraps there.
+  white-space: nowrap;
   box-shadow: 0 10px 30px -10px oklch(0 0 0 / 0.4);
 
   &[data-color='html'] {
@@ -104,6 +113,10 @@
 
   &[data-color='js'] {
     color: oklch(0.86 0.14 95);
+  }
+
+  &[data-color='py'] {
+    color: oklch(0.76 0.13 235);
   }
 }
 

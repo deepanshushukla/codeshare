@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useTheme } from '../../features/theme/ThemeProvider';
-import { tokenizeJs, type Token } from '../../lib/highlightJs';
+import { tokenizeJs, tokenizePython, type Token } from '../../lib/highlightJs';
 import styles from './OrbitVisual.module.scss';
 
 // Translated from the design handoff's hero visual (`design_handoff_codeshare/
 // CodeShare v2.dc.html` lines 89-113 / 331 / 443-446): an orbiting ring of
-// file-type chips around a center "editor" card that types out HERO one
-// character at a time, then pauses (+50 extra ticks) before looping.
+// file-type chips around a center "editor" card that types out a snippet
+// one character at a time, then pauses (+50 extra ticks) and moves on to the
+// next -- JavaScript, then Python (CodeShare's room types), then around.
 const HERO = "function greet(name) {\n  console.log(`Hello, ${name}!`);\n}\n\ngreet('world');";
+const HERO_PY = 'def greet(name):\n    print(f"Hello, {name}!")\n\ngreet("Python")';
+
+const SNIPPETS = [
+  { code: HERO, tokenize: tokenizeJs, output: 'Hello, world!' },
+  { code: HERO_PY, tokenize: tokenizePython, output: 'Hello, Python!' },
+];
+const PAUSE_TICKS = 50;
 
 // Token tag -> CSS custom property, matching tokens.scss's --tk-* syntax
 // palette (same mapping EditorPane's CodeMirror theme draws from).
@@ -33,27 +41,35 @@ export default function OrbitVisual({ room }: OrbitVisualProps) {
   const { reducedMotion } = useTheme();
   // Seeded from reducedMotion rather than always 0 so the full snippet is
   // already there on the very first paint, with no empty-then-filled flash.
-  const [typed, setTyped] = useState(() => (reducedMotion ? HERO.length : 0));
+  // One state for both values, so the snippet switch and the reset to 0
+  // land in the same render.
+  const [{ snippet, typed }, setProgress] = useState(() => ({ snippet: 0, typed: reducedMotion ? HERO.length : 0 }));
 
-  // Ticks every 60ms (handoff line 445), incrementing `typed` until
-  // HERO.length + 50 (a pause once the full snippet is shown) then looping
-  // back to 0. Only runs while this component is mounted, and only when the
-  // user hasn't asked for reduced motion.
+  // Ticks every 60ms (handoff line 445), incrementing `typed` until the
+  // snippet's length + PAUSE_TICKS (a pause once it's fully shown), then
+  // starts the next snippet from 0. Only runs while this component is
+  // mounted, and only when the user hasn't asked for reduced motion (which
+  // shows the JavaScript snippet, finished, and stays there).
   useEffect(() => {
     if (reducedMotion) {
       // Jump straight to the finished state (the caret still blinks, handled
       // in CSS by `.caret`'s --play-gated blink) and start no timer at all.
-      setTyped(HERO.length);
+      setProgress({ snippet: 0, typed: HERO.length });
       return;
     }
     const id = setInterval(() => {
-      setTyped(current => (current > HERO.length + 50 ? 0 : current + 1));
+      setProgress((current) =>
+        current.typed > SNIPPETS[current.snippet].code.length + PAUSE_TICKS
+          ? { snippet: (current.snippet + 1) % SNIPPETS.length, typed: 0 }
+          : { snippet: current.snippet, typed: current.typed + 1 },
+      );
     }, 60);
     return () => clearInterval(id);
   }, [reducedMotion]);
 
-  const tokens = tokenizeJs(HERO.slice(0, typed));
-  const done = typed >= HERO.length;
+  const current = SNIPPETS[snippet];
+  const tokens = current.tokenize(current.code.slice(0, typed));
+  const done = typed >= current.code.length;
 
   return (
     <div className={styles.orbit}>
@@ -72,9 +88,14 @@ export default function OrbitVisual({ room }: OrbitVisualProps) {
             {'{ css }'}
           </div>
         </div>
-        <div className={styles.chipSlot} data-slot="left">
+        <div className={styles.chipSlot} data-slot="bottom">
           <div className={styles.chip} data-color="js">
             js()
+          </div>
+        </div>
+        <div className={styles.chipSlot} data-slot="left">
+          <div className={styles.chip} data-color="py">
+            &gt;&gt;&gt; py
           </div>
         </div>
       </div>
@@ -109,7 +130,7 @@ export default function OrbitVisual({ room }: OrbitVisualProps) {
         <div className={styles.cardFooter}>
           <span className={styles.prompt}>&#10095;</span>
           <span className={styles.footerOutput} style={{ opacity: done ? 1 : 0 }}>
-            Hello, world!
+            {current.output}
           </span>
         </div>
       </div>

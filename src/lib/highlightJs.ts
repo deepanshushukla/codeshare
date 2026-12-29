@@ -7,13 +7,24 @@ const RX_JS = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(`(?:\\[\s\S]|[^`\\])*`?|'(?:
 // string, keyword, number, function-call-position identifier):
 const MAP_JS = [0, 'com', 'str', 'key', 'num', 'fn'] as const;
 
+// Same five groups for Python: # comments, strings (with an optional
+// f/r/b prefix), keywords, numbers, and identifiers in call position.
+const RX_PY = /(#[^\n]*)|((?:\b[fFrRbB]{1,2})?(?:'(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?))|\b(def|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|class|with|try|except|finally|raise|lambda|yield|async|await|pass|break|continue|global|nonlocal|True|False|None)\b|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)(?=\s*\()/g;
+
 export function tokenizeJs(code: string): Token[] {
-  // RX_JS is a module-level /g regex, so its `lastIndex` carries over between
-  // calls -- resetting it here is what makes reusing the single instance
-  // equivalent to the fresh `new RegExp(RX_JS.source, 'g')` this used to
-  // allocate on every call. (OrbitVisual's typing loop calls this ~17x/sec.)
-  RX_JS.lastIndex = 0;
-  const re = RX_JS;
+  return tokenize(code, RX_JS);
+}
+
+export function tokenizePython(code: string): Token[] {
+  return tokenize(code, RX_PY);
+}
+
+function tokenize(code: string, re: RegExp): Token[] {
+  // The regexes are module-level /g instances, so their `lastIndex` carries
+  // over between calls -- resetting it here is what makes reusing one
+  // instance equivalent to allocating a fresh RegExp on every call.
+  // (OrbitVisual's typing loop calls this ~17x/sec.)
+  re.lastIndex = 0;
   const out: Token[] = [];
   let last = 0;
   let m: RegExpExecArray | null;

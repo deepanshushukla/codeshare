@@ -201,11 +201,12 @@ test('renders the ticker words twice (seamless marquee loop), each followed by a
   // Two back-to-back copies of the seven-word list is what makes @keyframes
   // marquee's -50% translate loop seamlessly.
   expect(screen.getAllByText('JavaScript').length).toBe(2);
+  expect(screen.getAllByText('Python', { selector: `.${styles.tickerItem}` }).length).toBe(2);
   const items = container.querySelectorAll(`.${styles.tickerItem}`);
-  expect(items.length).toBe(14);
+  expect(items.length).toBe(16);
   // Every item gets a trailing diamond -- including the last of each half, so
   // the looping seam reads the same as every other gap.
-  expect(container.querySelectorAll(`.${styles.tickerDiamond}`).length).toBe(14);
+  expect(container.querySelectorAll(`.${styles.tickerDiamond}`).length).toBe(16);
 });
 
 test('renders each feature with its index and tag', () => {

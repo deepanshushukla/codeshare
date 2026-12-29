@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '../../features/theme/ThemeProvider';
 import OrbitVisual from './OrbitVisual';
 
@@ -46,11 +46,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('renders the three orbiting file-type chips and the room id', () => {
+it('renders the four orbiting file-type chips and the room id', () => {
   renderOrbit();
   expect(screen.getByText('<html>')).toBeInTheDocument();
   expect(screen.getByText('{ css }')).toBeInTheDocument();
   expect(screen.getByText('js()')).toBeInTheDocument();
+  expect(screen.getByText('>>> py')).toBeInTheDocument();
   expect(screen.getByText(/abcd-1234/)).toBeInTheDocument();
 });
 
@@ -100,5 +101,23 @@ it('the orbit\'s continuous spin/breathe/unspin/bar/blink animations are --play-
 
   for (const selector of ['.tickRing', '.glow', '.chipLayer', '.chip', '.equalizerBar', '.caret']) {
     expect(extractRuleBlock(css, selector)).toContain('animation-play-state: var(--play);');
+  }
+});
+
+it('types the JavaScript snippet, then a Python one, then starts over', () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = renderOrbit();
+    const pre = () => container.querySelector('pre')?.textContent;
+    // 60 ms per character, then a 50-tick pause.
+    act(() => vi.advanceTimersByTime(60 * (HERO.length + 52)));
+    expect(pre()).toBe('');
+    act(() => vi.advanceTimersByTime(60 * 3));
+    expect(pre()).toBe('def');
+    act(() => vi.advanceTimersByTime(60 * 80));
+    expect(pre()).toBe('def greet(name):\n    print(f"Hello, {name}!")\n\ngreet("Python")');
+    expect(screen.getByText('Hello, Python!')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
   }
 });
