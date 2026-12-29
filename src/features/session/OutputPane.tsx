@@ -5,7 +5,8 @@ import styles from './OutputPane.module.scss';
 
 type OutputFrameProps =
   | { sessionType?: 'web'; html: string; css: string; js: string; runToken: number; onWindowReady: (win: Window | null) => void }
-  | { sessionType: 'react'; appJsx: string; componentsJsx: string; reactCss: string; runToken: number; onWindowReady: (win: Window | null) => void };
+  | { sessionType: 'react'; appJsx: string; componentsJsx: string; reactCss: string; runToken: number; onWindowReady: (win: Window | null) => void }
+  | { sessionType: 'python'; pythonCode: string; pythonPackages: string; runToken: number; onWindowReady: (win: Window | null) => void };
 
 // Wraps OutputFrame (the sandboxed <iframe> -- see OutputFrame.tsx for the
 // security rationale) with the 36px pane header the
@@ -46,7 +47,12 @@ export default function OutputPane({ onRun, ...frameProps }: OutputFrameProps & 
         <OutputFrame {...frameProps} />
         {frameProps.runToken === 0 && (
           <div className={styles.emptyState} aria-live="polite">
-            {frameProps.sessionType === 'react' ? (
+            {frameProps.sessionType === 'python' ? (
+              <>
+                <div>// Press Run or {runShortcutLabel().text} to run main.py.</div>
+                <div>// print() output shows here and in the Console.</div>
+              </>
+            ) : frameProps.sessionType === 'react' ? (
               <div>// Press Run or {runShortcutLabel().text} to render your app.</div>
             ) : (
               <>

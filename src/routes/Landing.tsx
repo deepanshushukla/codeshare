@@ -106,7 +106,7 @@ const TICKER_WORDS = ['HTML', 'CSS', 'JavaScript', 'React', 'Console', 'Output',
 // explicit "0" rather than an absent param that could be read as "unknown."
 function buildRoomPath(roomId: string, type: SessionType, isPrivateRoom: boolean): string {
   const params = [];
-  if (type === 'react') params.push('type=react');
+  if (type !== 'web') params.push(`type=${type}`);
   params.push(`private=${isPrivateRoom ? 1 : 0}`);
   return `/code/${roomId}?${params.join('&')}`;
 }
@@ -301,6 +301,9 @@ export default function Landing() {
                 <DropdownMenu.Item className={styles.headerCtaItem} onSelect={() => enterRoomAs('react')}>
                   New React Room
                 </DropdownMenu.Item>
+                <DropdownMenu.Item className={styles.headerCtaItem} onSelect={() => enterRoomAs('python')}>
+                  New Python Room
+                </DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
@@ -349,7 +352,7 @@ export default function Landing() {
           </h1>
           <p className={styles.heroSubtitle}>
             Open a workspace, send the link, and start collaborating on HTML, CSS and
-            JavaScript — or build it with React — together, live, in the browser.
+            JavaScript — or build it with React, or run Python — together, live, in the browser.
           </p>
           {/*
             Styling lives in Landing.module.scss (.typeToggle/.typeOption) like
@@ -365,7 +368,7 @@ export default function Landing() {
             Start with:
           </p>
           <div role="group" aria-labelledby="session-type-label" className={styles.typeToggle}>
-            {(['web', 'react'] as const).map((option) => (
+            {(['web', 'react', 'python'] as const).map((option) => (
               <button
                 key={option}
                 type="button"
@@ -373,10 +376,10 @@ export default function Landing() {
                 aria-pressed={sessionType === option}
                 onClick={() => setSessionType(option)}
               >
-                {option === 'web' ? 'Web' : 'React'}
+                {option === 'web' ? 'Web' : option === 'react' ? 'React' : 'Python'}
                 {/* aria-hidden: decorative emphasis only -- the button's accessible
                     name must stay exactly "React", which existing tests query by. */}
-                {option === 'react' && (
+                {option === 'python' && (
                   <span className={styles.typeOptionBadge} aria-hidden="true">
                     New
                   </span>

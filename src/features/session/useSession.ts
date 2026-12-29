@@ -15,6 +15,8 @@ type SessionDbRow = {
   app_jsx?: string | null;
   components_jsx?: string | null;
   react_css?: string | null;
+  python_code?: string | null;
+  python_packages?: string | null;
   is_private?: boolean;
   owner_id?: string | null;
   name?: string | null;
@@ -31,6 +33,8 @@ type SessionContent = {
   app_jsx: string;
   components_jsx: string;
   react_css: string;
+  python_code: string;
+  python_packages: string;
 };
 
 type UseSessionResult = SessionContent & {
@@ -48,6 +52,7 @@ const TITLE_SOURCE_TYPE: Partial<Record<EditField, SessionType>> = {
   js: 'web',
   app_jsx: 'react',
   components_jsx: 'react',
+  python_code: 'python',
 };
 
 const UPSERT_DEBOUNCE_MS = 400;
@@ -58,6 +63,8 @@ const BLANK_CONTENT: SessionContent = {
   app_jsx: '',
   components_jsx: '',
   react_css: '',
+  python_code: '',
+  python_packages: '',
 };
 
 const STARTER_CONTENT_WEB: SessionContent = {
@@ -73,6 +80,53 @@ const STARTER_CONTENT_REACT: SessionContent = {
   components_jsx: '// Shared components go here, in the same scope as App.jsx.',
   react_css: 'body {\n  font-family: sans-serif;\n  padding: 2rem;\n  color: #222;\n}',
 };
+
+export const PYTHON_STARTER_CODE = `# Welcome to CodeShare 👋
+# Press Run (Ctrl/Cmd+Enter).
+# print() output shows in the Console.
+
+name = "CodeShare"
+print(f"Hello from {name}!")
+
+for i in range(1, 4):
+    print(i, "squared is", i * i)
+`;
+
+// The Packages tab's starter doubles as its instructions.
+export const PYTHON_STARTER_PACKAGES = `# Packages: one per line.
+# They install when you press Run.
+#
+# Works with numpy, pandas,
+# matplotlib, scipy, requests...
+# and pure-Python PyPI packages.
+#
+# Pin a version: tabulate==0.9.0
+#
+# Remove the # to try one:
+# numpy
+# pandas
+`;
+
+const STARTER_CONTENT_PYTHON: SessionContent = {
+  ...BLANK_CONTENT,
+  python_code: PYTHON_STARTER_CODE,
+  python_packages: PYTHON_STARTER_PACKAGES,
+};
+
+const STARTER_BY_TYPE: Record<SessionType, SessionContent> = {
+  web: STARTER_CONTENT_WEB,
+  react: STARTER_CONTENT_REACT,
+  python: STARTER_CONTENT_PYTHON,
+};
+
+// The Python columns only exist from migration 0014; a web/React room's
+// insert leaves them out so it never depends on that migration.
+function insertableContent(type: SessionType, content: SessionContent): Partial<SessionContent> {
+  if (type === 'python') return content;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { python_code, python_packages, ...rest } = content;
+  return rest;
+}
 
 /**
  * Session content: loads the row from Postgres, applies remote edits arriving
@@ -181,6 +235,8 @@ export function useSession(
           app_jsx: row.app_jsx ?? '',
           components_jsx: row.components_jsx ?? '',
           react_css: row.react_css ?? '',
+          python_code: row.python_code ?? '',
+          python_packages: row.python_packages ?? '',
         });
         setIsPrivate(Boolean(row.is_private));
         setOwnerId(row.owner_id ?? null);
@@ -190,7 +246,7 @@ export function useSession(
         // Only create a blank row when we positively know none exists. On a
         // transient read error, `data` is also falsy — don't treat that as
         // "no row yet" and upsert blanks over an existing session's content.
-        const starter = typeHint === 'react' ? STARTER_CONTENT_REACT : STARTER_CONTENT_WEB;
+        const starter = STARTER_BY_TYPE[typeHint];
         // Every new room is public unless the creation URL explicitly asked
         // for private (privacyHint, from the Landing toggle) -- logged in or
         // not. The owner can make it private later. The creator is recorded as
@@ -210,7 +266,7 @@ export function useSession(
           // Only sent when given, so a room made without a name never depends
           // on the `name` column (0008) existing.
           ...(newName ? { name: newName } : {}),
-          ...starter,
+          ...insertableContent(typeHint, starter),
         });
         if (!active) return;
         if (writeError) {
@@ -306,6 +362,8 @@ export function useSession(
       app_jsx: makePersister('app_jsx'),
       components_jsx: makePersister('components_jsx'),
       react_css: makePersister('react_css'),
+      python_code: makePersister('python_code'),
+      python_packages: makePersister('python_packages'),
     };
   });
 

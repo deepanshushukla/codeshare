@@ -2,18 +2,32 @@ import type { SessionType } from '../features/session/sessionType';
 
 export const UNTITLED_WEB = 'Untitled Web Room';
 export const UNTITLED_REACT = 'Untitled React Room';
+export const UNTITLED_PYTHON = 'Untitled Python Room';
 
 type TitleSource = {
   html: string;
   js: string;
   app_jsx: string;
   components_jsx?: string;
+  python_code?: string;
 };
 
 // Text every new room starts with (the starter heading) and the fallbacks.
 // Compared loosely -- case, emoji, spacing and punctuation ignored -- so
 // "Welcome to CodeShare 👋" and "welcome to codeshare!" both count.
-const GENERIC = new Set(['welcometocodeshare', 'untitledwebroom', 'untitledreactroom', 'app', 'hello', 'helloworld']);
+const GENERIC = new Set([
+  'welcometocodeshare',
+  'untitledwebroom',
+  'untitledreactroom',
+  'untitledpythonroom',
+  'app',
+  'hello',
+  'helloworld',
+  // The Python starter's second comment line.
+  'pressrunctrlcmdenter',
+  'printoutputshowsintheconsole',
+  'main',
+]);
 
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -34,6 +48,13 @@ export function isGenericTitle(title: string | null | undefined): boolean {
  * (My Rooms numbers those so they stay tell-apart-able).
  */
 export function titleFromCode(sessionType: SessionType, content: TitleSource): string {
+  if (sessionType === 'python') {
+    const code = content.python_code ?? '';
+    const title = [...pythonDocstrings(code), ...pythonComments(code), ...pythonNames(code)]
+      .map(clean)
+      .find((text) => text && !isGenericTitle(text));
+    return (title ?? UNTITLED_PYTHON).slice(0, 60);
+  }
   const candidates =
     sessionType === 'react'
       ? [
@@ -102,4 +123,24 @@ function functionNames(js: string): string[] {
     const words = n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
   });
+}
+
+function pythonComments(code: string): string[] {
+  return allMatches(code, /^[ \t]*#(?!!)[ \t]*(.+)/gm);
+}
+
+/** The first line of a module docstring: """Snake game""". */
+function pythonDocstrings(code: string): string[] {
+  const match = /^\s*(?:"""|''')\s*([^\n]*?)\s*(?:"""|'''|\n)/.exec(code);
+  return match ? [match[1]] : [];
+}
+
+/** def/class names, split into words: "snake_game" → "Snake game". */
+function pythonNames(code: string): string[] {
+  return allMatches(code, /^(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)/gm)
+    .filter((n) => !n.startsWith('_'))
+    .map((n) => {
+      const words = n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim();
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    });
 }

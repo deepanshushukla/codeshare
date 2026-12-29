@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
-export type EditField = 'html' | 'css' | 'js' | 'app_jsx' | 'components_jsx' | 'react_css';
+export type EditField = 'html' | 'css' | 'js' | 'app_jsx' | 'components_jsx' | 'react_css' | 'python_code' | 'python_packages';
 export type ChannelStatus = 'connecting' | 'connected' | 'reconnecting';
 
 // `clientId` identifies the sending *tab* (one per useSession instance), so a

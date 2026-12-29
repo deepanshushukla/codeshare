@@ -203,6 +203,11 @@ const BRIDGE_SCRIPT = `
     // and must not be able to drive the console or rewrite the preview.
     if (event.source !== parent) return;
     if (event.data && event.data.type === 'repl') {
+      // A Python room's runner installs its own console evaluator.
+      if (typeof window.__csRepl === 'function') {
+        window.__csRepl(event.data.code);
+        return;
+      }
       try {
         var replResult = eval(event.data.code);
         parent.postMessage({ type: 'console', level: 'result', args: [serializeForBridge(replResult)] }, '*');
@@ -444,6 +449,338 @@ export function buildReactSandboxDocument(appJsx: string, componentsJsx: string,
         }
       })();
     </script>
+  </body>
+</html>`;
+}
+
+// ---------------------------------------------------------------------------
+// Python mode
+//
+// Python runs in the browser through Pyodide (CPython compiled to
+// WebAssembly), loaded from jsDelivr into the same sandboxed iframe -- same
+// SANDBOX_PERMISSIONS, same console bridge, still no eval in the main app.
+// jsDelivr serves `Access-Control-Allow-Origin: *`, which the sandbox's
+// opaque origin needs for the wasm and package downloads.
+//
+// Packages are explicit: the room's requirements.txt (the Packages tab) lists
+// them, and micropip installs each one before main.py runs. That works for
+// every package Pyodide builds (numpy, pandas, matplotlib, ...) and for
+// pure-Python wheels on PyPI. Nothing is installed implicitly, so a missing
+// one fails with a hint that names the Packages tab.
+export const PYODIDE_VERSION = '314.0.8';
+export const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
+
+/**
+ * Reads requirements.txt the forgiving way a beginner might write it: one
+ * package per line, `#` comments, an optional pasted `pip install ` prefix,
+ * and several names on one line separated by commas or spaces. A version
+ * spec (`requests==2.32.3`, `numpy >= 2`) is kept whole. pip options
+ * (`-r`, `--index-url`) can't apply in the browser, so they are skipped and
+ * reported back.
+ *
+ * Embedded in the Python sandbox document via `.toString()`, like
+ * serializeForBridge -- it must stay self-contained.
+ */
+export function parseRequirements(text: string): { packages: string[]; skipped: string[] } {
+  const packages: string[] = [];
+  const skipped: string[] = [];
+  const lines = String(text || '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].replace(/(^|\s)#.*$/, '').trim();
+    line = line.replace(/^(python3?\s+-m\s+)?pip3?\s+install\s+/i, '').trim();
+    if (!line) continue;
+    if (line.charAt(0) === '-') {
+      skipped.push(line);
+      continue;
+    }
+    const pieces = line.split(',');
+    for (let j = 0; j < pieces.length; j++) {
+      const piece = pieces[j].trim();
+      if (!piece) continue;
+      // "numpy pandas" is two packages; "numpy >= 2" is one with a version.
+      const parts = /[<>=!~]/.test(piece) ? [piece.replace(/\s+/g, '')] : piece.split(/\s+/);
+      for (let k = 0; k < parts.length; k++) {
+        if (parts[k] && packages.indexOf(parts[k]) === -1) packages.push(parts[k]);
+      }
+    }
+  }
+  return { packages: packages, skipped: skipped };
+}
+
+/**
+ * Makes a Python traceback read like one from a local `python main.py`:
+ * drops the frames from Pyodide's own runner (files under /lib/), and turns a
+ * missing-module error into a pointer at the Packages tab -- in place of
+ * Pyodide's note about calling micropip from JavaScript, which means nothing
+ * to someone who just typed `import numpy`.
+ *
+ * Embedded via `.toString()`; must stay self-contained.
+ */
+export function cleanPythonTraceback(text: string): string {
+  // Import names that differ from the package you install.
+  const PACKAGE_FOR_IMPORT: Record<string, string> = {
+    sklearn: 'scikit-learn',
+    skimage: 'scikit-image',
+    PIL: 'pillow',
+    yaml: 'pyyaml',
+    bs4: 'beautifulsoup4',
+    cv2: 'opencv-python',
+    dateutil: 'python-dateutil',
+  };
+  const lines = String(text || '')
+    .replace(/\s+$/, '')
+    .split('\n');
+  const kept: string[] = [];
+  let skipping = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const frame = /^ {2}File "([^"]*)"/.exec(line);
+    if (frame) {
+      skipping = frame[1].indexOf('/lib/') === 0;
+      if (!skipping) kept.push(line);
+      continue;
+    }
+    if (/^ {4}/.test(line)) {
+      if (!skipping) kept.push(line);
+      continue;
+    }
+    skipping = false;
+    const missing = /^ModuleNotFoundError: No module named '([^']+)'/.exec(line);
+    if (missing) {
+      const top = missing[1].split('.')[0];
+      const pkg = PACKAGE_FOR_IMPORT[top] || top;
+      kept.push(line);
+      kept.push('');
+      kept.push('Hint: add "' + pkg + '" to the Packages tab (requirements.txt) and Run again.');
+      break;
+    }
+    kept.push(line);
+  }
+  // Only Pyodide's frames left under the header: show just the error itself.
+  if (kept.length === 2 && kept[0].indexOf('Traceback') === 0) kept.shift();
+  return kept.join('\n');
+}
+
+// Runs inside the sandboxed iframe, after BRIDGE_SCRIPT (so console.* already
+// relays to the Console panel). Everything the program prints goes to two
+// places: the Console (with the Python REPL) and a terminal view in the
+// Output pane -- which is also what the published page and the exported HTML
+// file show, since those have no Console panel.
+const PYTHON_RUNNER_SCRIPT = `
+(function () {
+  var parseRequirements = ${parseRequirements.toString()};
+  var cleanPythonTraceback = ${cleanPythonTraceback.toString()};
+  var config = window.__csPython;
+  var statusEl = document.getElementById('__cs_status');
+  var terminalEl = document.getElementById('__cs_terminal');
+
+  function setStatus(state, text) {
+    statusEl.setAttribute('data-state', state);
+    statusEl.textContent = text;
+  }
+  function toTerminal(kind, text) {
+    var span = document.createElement('span');
+    span.className = kind;
+    span.textContent = text + '\\n';
+    terminalEl.appendChild(span);
+    terminalEl.hidden = false;
+  }
+  function out(text) { console.log(text); toTerminal('out', text); }
+  function err(text) { console.warn(text); toTerminal('err', text); }
+  function info(text) { console.info(text); }
+  function failure(text) {
+    parent.postMessage({ type: 'runtime-error', message: text }, '*');
+    toTerminal('err', text);
+  }
+
+  // stdout/stderr arrive as raw bytes; lines are relayed whole so print()
+  // maps to one Console row. A partial line (input()'s prompt, or
+  // print(..., end='')) waits for the newline, or for the end of the run.
+  function lineWriter(emit) {
+    var decoder = new TextDecoder();
+    var pending = '';
+    return {
+      write: function (buffer) {
+        pending += decoder.decode(buffer, { stream: true });
+        var nl;
+        while ((nl = pending.indexOf('\\n')) !== -1) {
+          emit(pending.slice(0, nl));
+          pending = pending.slice(nl + 1);
+        }
+        return buffer.length;
+      },
+      takePending: function () { var p = pending; pending = ''; return p; },
+      flush: function () { if (pending) emit(this.takePending()); },
+    };
+  }
+
+  window.__csRepl = function () {
+    failure('Press Run first -- the Python console starts when main.py runs.');
+  };
+
+  if (!config.code.trim()) return;
+
+  var started = Date.now();
+  var stdout = lineWriter(out);
+  var stderr = lineWriter(err);
+
+  (async function () {
+    var pyodide;
+    try {
+      setStatus('loading', 'Loading Python…');
+      pyodide = await loadPyodide({ indexURL: config.indexURL });
+    } catch (e) {
+      setStatus('error', 'Python could not load');
+      failure('Python could not load (' + (e && e.message ? e.message : e) + '). Check your connection and press Run again.');
+      return;
+    }
+    // Python buffers a line printed without a newline; push it out to the
+    // writers above so it shows before "Finished" (or the error).
+    function flushAll() {
+      try {
+        pyodide.runPython('import sys\\nsys.stdout.flush()\\nsys.stderr.flush()');
+      } catch (e) {
+        // Nothing useful to do if the streams are gone.
+      }
+      stdout.flush();
+      stderr.flush();
+    }
+    // input(): the prompt text is whatever was printed without a newline.
+    pyodide.setStdin({
+      stdin: function () {
+        var question = stdout.takePending();
+        var answer = window.prompt(question || 'input()');
+        if (answer === null) return null;
+        out(question + answer);
+        return answer + '\\n';
+      },
+    });
+
+    var reqs = parseRequirements(config.requirements);
+    reqs.skipped.forEach(function (line) {
+      err('Skipped "' + line + '" in requirements.txt: pip options don\\'t apply in the browser.');
+    });
+    if (reqs.packages.length) {
+      setStatus('installing', 'Installing ' + reqs.packages.join(', ') + '…');
+      info('Installing ' + reqs.packages.join(', ') + '…');
+      try {
+        await pyodide.loadPackage('micropip', { messageCallback: function () {}, errorCallback: function () {} });
+      } catch (e) {
+        setStatus('error', 'Packages could not be installed');
+        failure('The package installer could not load. Check your connection and press Run again.');
+        return;
+      }
+      // micropip prints "Loading numpy" / "Loaded numpy" to stdout; that's
+      // installer chatter, not the program's output.
+      pyodide.setStdout({ batched: function () {} });
+      var micropip = pyodide.pyimport('micropip');
+      var failed = [];
+      for (var i = 0; i < reqs.packages.length; i++) {
+        try {
+          await micropip.install(reqs.packages[i]);
+        } catch (e) {
+          var reason = String(e && e.message ? e.message : e).trim().split('\\n').pop();
+          failed.push('  ' + reqs.packages[i] + ': ' + reason);
+        }
+      }
+      if (failed.length) {
+        setStatus('error', 'Some packages could not be installed');
+        failure(
+          'Could not install:\\n' + failed.join('\\n') +
+          '\\n\\nIn the browser you can use the packages Pyodide ships (numpy, pandas, matplotlib, scipy, ' +
+          'scikit-learn, …) and pure-Python packages from PyPI. Check the spelling in the Packages tab and Run again.'
+        );
+        return;
+      }
+      try {
+        var versions = pyodide.runPython(
+          'import micropip as __cs_m\\n' +
+          '", ".join(f"{p.name} {p.version}" for p in __cs_m.list().values())'
+        );
+        var wanted = reqs.packages.map(function (p) { return p.split(/[<>=!~\\[;\\s]/)[0].toLowerCase().replace(/[_.]+/g, '-'); });
+        var shown = versions.split(', ').filter(function (entry) {
+          return wanted.indexOf(entry.split(' ')[0].toLowerCase().replace(/[_.]+/g, '-')) !== -1;
+        });
+        info('Installed ' + (shown.length ? shown.join(', ') : reqs.packages.join(', ')));
+      } catch (e) {
+        info('Installed ' + reqs.packages.join(', '));
+      }
+    }
+
+    pyodide.setStdout(stdout);
+    pyodide.setStderr(stderr);
+
+    // After the run, the Console's input box evaluates Python in main.py's
+    // namespace, so variables can be inspected like in \`python -i\`.
+    var replQueue = Promise.resolve();
+    window.__csRepl = function (code) {
+      replQueue = replQueue.then(async function () {
+        try {
+          pyodide.globals.set('__cs_src', code);
+          var shown = await pyodide.runPythonAsync(
+            'from pyodide.code import eval_code_async as __cs_eval\\n' +
+            '__cs_value = await __cs_eval(__cs_src, globals(), filename="<console>")\\n' +
+            'None if __cs_value is None else repr(__cs_value)'
+          );
+          flushAll();
+          if (shown !== undefined && shown !== null) {
+            parent.postMessage({ type: 'console', level: 'result', args: [shown] }, '*');
+          }
+        } catch (e) {
+          flushAll();
+          parent.postMessage({ type: 'console', level: 'error', args: [cleanPythonTraceback(e && e.message ? e.message : String(e))] }, '*');
+        }
+      });
+    };
+
+    setStatus('running', 'Running main.py…');
+    try {
+      await pyodide.runPythonAsync(config.code, { filename: 'main.py' });
+      flushAll();
+      var seconds = ((Date.now() - started) / 1000).toFixed(1);
+      setStatus('done', 'Finished in ' + seconds + ' s');
+      if (!terminalEl.hasChildNodes()) toTerminal('muted', '(no output -- use print() to show something)');
+    } catch (e) {
+      flushAll();
+      setStatus('error', 'Stopped with an error');
+      failure(cleanPythonTraceback(e && e.message ? e.message : String(e)));
+    }
+  })();
+})();
+`;
+
+/**
+ * The sandbox document for a Python room: a status line and a terminal view
+ * (what the Output pane shows), plus PYTHON_RUNNER_SCRIPT, which loads
+ * Pyodide, installs the Packages tab's requirements and runs main.py. With no
+ * code (a room before its first Run) nothing is downloaded.
+ */
+export function buildPythonSandboxDocument(code: string, requirements: string): string {
+  const config = JSON.stringify({ code, requirements, indexURL: PYODIDE_INDEX_URL }).replace(/<\/script/gi, '<\\/script');
+  const loader = code.trim() ? `<script src="${PYODIDE_INDEX_URL}pyodide.js" crossorigin="anonymous"></script>` : '';
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <style>
+      body { margin: 0; padding: 12px 16px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #1f2328; background: #fff; }
+      #__cs_status { font-size: 12px; opacity: 0.75; margin-bottom: 8px; }
+      #__cs_status:empty { display: none; }
+      #__cs_status[data-state="done"]::before { content: "✓ "; color: #2da44e; }
+      #__cs_status[data-state="error"]::before { content: "✗ "; color: #e05252; }
+      #__cs_terminal { margin: 0; white-space: pre-wrap; word-break: break-word; }
+      #__cs_terminal .err { color: #e05252; }
+      #__cs_terminal .muted { opacity: 0.6; }
+    </style>
+    ${loader}
+  </head>
+  <body>
+    <div id="__cs_status" aria-live="polite"></div>
+    <pre id="__cs_terminal" hidden></pre>
+    <div id="__cs_root"></div>
+    <script>${BRIDGE_SCRIPT}</script>
+    <script>window.__csPython = ${config};</script>
+    <script>${PYTHON_RUNNER_SCRIPT}</script>
   </body>
 </html>`;
 }

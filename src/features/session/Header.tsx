@@ -92,7 +92,9 @@ export default function Header({
   const publishCode: RoomCodeFields =
     exportContent.sessionType === 'react'
       ? { app_jsx: exportContent.appJsx, components_jsx: exportContent.componentsJsx, react_css: exportContent.reactCss }
-      : { html: exportContent.html, css: exportContent.css, js: exportContent.js };
+      : exportContent.sessionType === 'python'
+        ? { python_code: exportContent.pythonCode, python_packages: exportContent.pythonPackages }
+        : { html: exportContent.html, css: exportContent.css, js: exportContent.js };
 
   // An anonymous owner can't flip privacy yet (RLS refuses is_private for an
   // anonymous JWT), so the same switch opens signup instead -- converting the
@@ -137,7 +139,7 @@ export default function Header({
   // Opens a brand-new room of the given type in a new tab, never touching
   // the current room.
   const openNewSession = useCallback((type: SessionType) => {
-    const suffix = type === 'react' ? '?type=react' : '';
+    const suffix = type === 'web' ? '' : `?type=${type}`;
     window.open(`${window.location.origin}/code/${generateSessionId()}${suffix}`, '_blank');
   }, []);
 

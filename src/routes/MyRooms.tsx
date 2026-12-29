@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Atom, Code2, Globe, Lock, Search } from 'lucide-react';
+import { Atom, Code2, FileCode2, Globe, Lock, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuthUser } from '../features/auth/useAuthUser';
 import AuthModal from '../features/auth/AuthModal';
@@ -27,7 +27,7 @@ type ListState =
 type Filter = 'all' | 'public' | 'private';
 
 function typeName(room: RoomRow): string {
-  return room.session_type === 'react' ? 'React' : 'Web';
+  return room.session_type === 'react' ? 'React' : room.session_type === 'python' ? 'Python' : 'Web';
 }
 
 /**
@@ -263,14 +263,15 @@ export default function MyRooms() {
               <ul className={styles.grid}>
                 {visibleRooms.map((room) => {
                   const isReact = room.session_type === 'react';
+                  const isPython = room.session_type === 'python';
                   const busy = pending.has(room.id);
                   return (
                     <li key={room.id} className={styles.card} data-private={room.is_private || undefined}>
                       <div className={styles.cardTop}>
                         <span className={styles.typeIcon} aria-hidden="true">
-                          {isReact ? <Atom size={18} /> : <Code2 size={18} />}
+                          {isReact ? <Atom size={18} /> : isPython ? <FileCode2 size={18} /> : <Code2 size={18} />}
                         </span>
-                        <span className={styles.typeLabel}>{isReact ? 'React' : 'Web'}</span>
+                        <span className={styles.typeLabel}>{typeName(room)}</span>
                         <span className={room.is_private ? styles.badgePrivate : styles.badge}>
                           {room.is_private ? <Lock size={11} aria-hidden="true" /> : <Globe size={11} aria-hidden="true" />}
                           {room.is_private ? 'Private' : 'Public'}

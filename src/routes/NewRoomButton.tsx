@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Atom, Code2, Plus, X } from 'lucide-react';
+import { ArrowRight, Atom, Code2, FileCode2, Plus, X } from 'lucide-react';
 import type { SessionType } from '../features/session/sessionType';
 import { generateSessionId } from '../lib/randomId';
 import styles from './NewRoomButton.module.scss';
@@ -11,6 +11,7 @@ const NAME_MAX = 80;
 const TYPES: { type: SessionType; label: string; hint: string; Icon: typeof Code2 }[] = [
   { type: 'web', label: 'Web', hint: 'HTML, CSS & JS', Icon: Code2 },
   { type: 'react', label: 'React', hint: 'JSX components', Icon: Atom },
+  { type: 'python', label: 'Python', hint: 'main.py + packages', Icon: FileCode2 },
 ];
 
 /**
@@ -34,7 +35,7 @@ export default function NewRoomButton({ className }: { className: string }) {
 
   function create(event?: FormEvent) {
     event?.preventDefault();
-    const params = [type === 'react' ? 'type=react' : null, 'private=0'].filter(Boolean).join('&');
+    const params = [type === 'web' ? null : `type=${type}`, 'private=0'].filter(Boolean).join('&');
     const roomName = name.trim();
     navigate(`/code/${generateSessionId()}?${params}`, { state: roomName ? { roomName } : null });
   }

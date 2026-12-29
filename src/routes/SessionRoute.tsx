@@ -1,6 +1,7 @@
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import SessionWorkspace from '../features/session/SessionWorkspace';
 import ReactSessionWorkspace from '../features/session/ReactSessionWorkspace';
+import PythonSessionWorkspace from '../features/session/PythonSessionWorkspace';
 import { useAuthUser } from '../features/auth/useAuthUser';
 import { useSessionAccess } from '../features/session/useSessionAccess';
 import AccessDenied from '../features/session/AccessDenied';
@@ -43,6 +44,19 @@ export default function SessionRoute() {
   // unmounts the workspace and everything it showed) and then lands here.
   if (access.status === 'denied') return <AccessDenied />;
   const sessionType = access.sessionType;
+  if (sessionType === 'python') {
+    return (
+      <PythonSessionWorkspace
+        sessionId={sessionId}
+        userId={userId}
+        isAnonymous={isAnonymous}
+        privacyHint={privacyHint}
+        nameHint={nameHint}
+        initialIsPrivate={access.isPrivate}
+        onAccessRevoked={access.recheck}
+      />
+    );
+  }
   return sessionType === 'react' ? (
     <ReactSessionWorkspace
       sessionId={sessionId}

@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { saveRoomFields } from './rooms';
-import type { SessionType } from '../features/session/sessionType';
+import { isSessionType, type SessionType } from '../features/session/sessionType';
 
 // Publish: a frozen, read-only snapshot of a room at /p/:id. All access goes
 // through exact-id functions; see supabase/migrations/0012_published_rooms.sql.
@@ -26,13 +26,16 @@ export type PublishedRoom = {
   appJsx: string;
   componentsJsx: string;
   reactCss: string;
+  pythonCode: string;
+  pythonPackages: string;
   updatedAt: string;
 };
 
 /** The room's current code, as the save_session field names. */
 export type RoomCodeFields =
   | { html: string; css: string; js: string }
-  | { app_jsx: string; components_jsx: string; react_css: string };
+  | { app_jsx: string; components_jsx: string; react_css: string }
+  | { python_code: string; python_packages: string };
 
 export function publishedUrl(id: string): string {
   return `${window.location.origin}/p/${id}`;
@@ -85,7 +88,7 @@ export async function fetchPublished(id: string): Promise<PublishedRoom | null> 
   if (!row) return null;
   return {
     id: row.id,
-    sessionType: row.session_type === 'react' ? 'react' : 'web',
+    sessionType: isSessionType(row.session_type ?? '') ? (row.session_type as PublishedRoom['sessionType']) : 'web',
     title: row.title ?? '',
     html: row.html ?? '',
     css: row.css ?? '',
@@ -93,6 +96,8 @@ export async function fetchPublished(id: string): Promise<PublishedRoom | null> 
     appJsx: row.app_jsx ?? '',
     componentsJsx: row.components_jsx ?? '',
     reactCss: row.react_css ?? '',
+    pythonCode: row.python_code ?? '',
+    pythonPackages: row.python_packages ?? '',
     updatedAt: row.updated_at,
   };
 }

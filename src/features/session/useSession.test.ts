@@ -223,6 +223,27 @@ describe('useSession', () => {
     expect(result.current.sessionType).toBe('react');
   });
 
+  test('creates a Python session with main.py and the explained Packages tab', async () => {
+    mockConfig.sessionRow = null;
+    const { result } = renderSession('new-python-room', 'user-1', 'python');
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const call = upsert.mock.calls[0][0] as Record<string, unknown>;
+    expect(call).toMatchObject({ id: 'new-python-room', session_type: 'python', title: 'Untitled Python Room' });
+    expect(call.python_code).toContain('print(');
+    expect(call.python_packages).toContain('one per line');
+    expect(result.current.sessionType).toBe('python');
+    expect(result.current.python_code).toBe(call.python_code);
+  });
+
+  test('a new Web room never sends the Python columns (they need migration 0014)', async () => {
+    mockConfig.sessionRow = null;
+    const { result } = renderSession('new-web-room', 'user-1', 'web');
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const call = upsert.mock.calls[0][0] as Record<string, unknown>;
+    expect(call).not.toHaveProperty('python_code');
+    expect(call).not.toHaveProperty('python_packages');
+  });
+
   test("loads an existing session's session_type from the row, ignoring typeHint", async () => {
     const row = {
       id: 'react-existing-room',

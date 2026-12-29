@@ -91,3 +91,19 @@ describe('titleFromCode', () => {
     expect(isGenericTitle('Snake')).toBe(false);
   });
 });
+
+describe('titleFromCode: python', () => {
+  test('the starter code stays untitled', async () => {
+    const { PYTHON_STARTER_CODE } = await import('../features/session/useSession');
+    expect(titleFromCode('python', { html: '', js: '', app_jsx: '', python_code: PYTHON_STARTER_CODE })).toBe(
+      'Untitled Python Room',
+    );
+  });
+
+  test('uses a module docstring, then a comment, then a function name', () => {
+    const base = { html: '', js: '', app_jsx: '' };
+    expect(titleFromCode('python', { ...base, python_code: '"""Snake game"""\nprint(1)' })).toBe('Snake game');
+    expect(titleFromCode('python', { ...base, python_code: '# Prime sieve\nprint(1)' })).toBe('Prime sieve');
+    expect(titleFromCode('python', { ...base, python_code: 'def fizz_buzz(n):\n    pass' })).toBe('Fizz buzz');
+  });
+});

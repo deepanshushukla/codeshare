@@ -25,7 +25,16 @@ const PENDING_LABEL: Record<Exclude<ConnectionStatus, 'connected'>, string> = {
 // to be hardcoded to "synced", which meant a dropped connection rendered a
 // "Reconnecting…" banner directly above a footer insisting everything was
 // saved.
-export default function StatusBar({ openCount, status }: { openCount: number; status: ConnectionStatus }) {
+export default function StatusBar({
+  openCount,
+  status,
+  paneCount = 5,
+}: {
+  openCount: number;
+  status: ConnectionStatus;
+  // How many panes Alt+N covers: 5 in Web/React rooms, 4 in Python ones.
+  paneCount?: number;
+}) {
   const { themeName } = useTheme();
   const connected = status === 'connected';
 
@@ -36,7 +45,7 @@ export default function StatusBar({ openCount, status }: { openCount: number; st
         {connected ? 'synced' : PENDING_LABEL[status]}
       </span>
       <span>{openCount} panes</span>
-      <span>Alt + 1–5 toggles panes</span>
+      <span>Alt + 1–{paneCount} toggles panes</span>
       <span className={styles.theme}>{themeName}</span>
     </footer>
   );

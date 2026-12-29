@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../../lib/sandbox';
+import { SANDBOX_PERMISSIONS, buildPythonSandboxDocument, buildReactSandboxDocument, buildSandboxDocument } from '../../lib/sandbox';
 
 type Props =
   | { sessionType?: 'web'; html: string; css: string; js: string; runToken: number; onWindowReady: (win: Window | null) => void }
-  | { sessionType: 'react'; appJsx: string; componentsJsx: string; reactCss: string; runToken: number; onWindowReady: (win: Window | null) => void };
+  | { sessionType: 'react'; appJsx: string; componentsJsx: string; reactCss: string; runToken: number; onWindowReady: (win: Window | null) => void }
+  | { sessionType: 'python'; pythonCode: string; pythonPackages: string; runToken: number; onWindowReady: (win: Window | null) => void };
 
 // SECURITY: this is the single place user-authored JS runs. `srcDoc` is
 // parsed by the browser into a brand-new, separately-sandboxed document --
@@ -45,6 +46,11 @@ export default function OutputFrame(props: Props) {
 
   const srcDoc = useMemo(() => {
     const current = latestContentRef.current;
+    if (current.sessionType === 'python') {
+      // Before the first Run: no code, so nothing (not even Pyodide) loads.
+      if (runToken === 0) return buildPythonSandboxDocument('', '');
+      return buildPythonSandboxDocument(current.pythonCode, current.pythonPackages);
+    }
     if (current.sessionType === 'react') {
       // Before the first Run, show an empty (but still bridge-scripted, so
       // Run/REPL work immediately) document rather than auto-running on load.
@@ -79,13 +85,15 @@ export default function OutputFrame(props: Props) {
   // explicit Run, so this effect is skipped entirely for `sessionType ===
   // 'react'` -- it never posts an 'update' message.
   const frameWindowRef = useRef<Window | null>(null);
-  const html = props.sessionType === 'react' ? undefined : props.html;
-  const css = props.sessionType === 'react' ? undefined : props.css;
+  // Python rooms, like React ones, only change on Run.
+  const isWeb = props.sessionType !== 'react' && props.sessionType !== 'python';
+  const html = isWeb ? props.html : undefined;
+  const css = isWeb ? props.css : undefined;
   useEffect(() => {
-    if (props.sessionType === 'react') return;
+    if (!isWeb) return;
     frameWindowRef.current?.postMessage({ type: 'update', html, css }, '*');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.sessionType, html, css]);
+  }, [isWeb, html, css]);
 
   // Hand back a null window whenever the <iframe> this component owns goes
   // away -- both on unmount and when a Run bumps `runToken` and so replaces

@@ -7,7 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 CodeShare (codeshare.in) is a real-time collaborative code-sharing tool.
 A "session" (room) has HTML/CSS/JS editor tabs, a Console tab, and an
 Output preview; content and user presence sync live across everyone
-viewing the same session URL.
+viewing the same session URL. Rooms come in three types (`session_type`):
+`web`, `react` (App/Components/CSS) and `python` (main.py + a Packages tab,
+i.e. requirements.txt, run in the browser by Pyodide -- see "Python rooms").
 
 ## Stack
 
@@ -114,3 +116,19 @@ shipped with a green Vitest suite). The guard is `src/test/snippetCorpus.ts`:
 - For a "this doesn't work in the playground" report: add the snippet to the
   corpus first, watch it fail, then fix. CI (`.github/workflows/ci.yml`) runs
   both suites on every PR.
+
+## Python rooms
+
+- `PythonSessionWorkspace` (tabs: main.py, Packages, Console, Output) mirrors
+  `ReactSessionWorkspace`. Fields: `python_code`, `python_packages`
+  (migration 0014; `save_session`/`publish_session`/`get_published` carry them).
+- `buildPythonSandboxDocument` in `src/lib/sandbox.ts` loads Pyodide
+  (`PYODIDE_VERSION`, jsDelivr) in the same sandboxed iframe, installs the
+  Packages tab with micropip (explicit only; nothing is auto-installed from
+  imports), then runs main.py. stdout -> Console logs + the Output terminal,
+  stderr -> warnings, tracebacks -> runtime errors (cleaned by
+  `cleanPythonTraceback`, which points missing modules at the Packages tab).
+  After a run the Console input evaluates Python in main.py's namespace.
+- `export.ts` pins the same Pyodide URL separately; bump both together.
+- `PYTHON_SNIPPETS` in the corpus run in real Chrome (they download Pyodide,
+  so they need network and are slower).

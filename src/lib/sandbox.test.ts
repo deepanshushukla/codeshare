@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { buildSandboxDocument, buildReactSandboxDocument, serializeForBridge, stripReactModuleSyntax } from './sandbox';
+import {
+  buildPythonSandboxDocument,
+  buildSandboxDocument,
+  buildReactSandboxDocument,
+  cleanPythonTraceback,
+  parseRequirements,
+  serializeForBridge,
+  stripReactModuleSyntax,
+} from './sandbox';
 
 describe('buildSandboxDocument', () => {
   test('embeds the given html, css, and js', () => {
@@ -336,5 +344,75 @@ describe('buildReactSandboxDocument', () => {
     const sourceAssignment = doc.substring(sourceIndex, doc.indexOf('\n', sourceIndex));
     expect(sourceAssignment).toContain('<\\/script>');
     expect(sourceAssignment).not.toContain('</script>');
+  });
+});
+
+describe('parseRequirements', () => {
+  test('one package per line, comments and blank lines ignored', () => {
+    expect(parseRequirements('# packages\nnumpy\n\npandas  # data frames\n')).toEqual({
+      packages: ['numpy', 'pandas'],
+      skipped: [],
+    });
+  });
+
+  test('keeps version specs whole, even with spaces', () => {
+    expect(parseRequirements('requests==2.32.3\nnumpy >= 2').packages).toEqual(['requests==2.32.3', 'numpy>=2']);
+  });
+
+  test('forgives a pasted pip install and comma/space separated names', () => {
+    expect(parseRequirements('pip install numpy pandas\nrich, tabulate').packages).toEqual([
+      'numpy',
+      'pandas',
+      'rich',
+      'tabulate',
+    ]);
+  });
+
+  test('skips pip options and duplicates', () => {
+    expect(parseRequirements('-r other.txt\nnumpy\nnumpy')).toEqual({ packages: ['numpy'], skipped: ['-r other.txt'] });
+  });
+});
+
+describe('cleanPythonTraceback', () => {
+  test("drops Pyodide's own frames and keeps the user's", () => {
+    const raw = [
+      'Traceback (most recent call last):',
+      '  File "/lib/python314.zip/_pyodide/_base.py", line 597, in eval_code_async',
+      '    await CodeRunner(',
+      '  File "main.py", line 4, in <module>',
+      '    divide(1, 0)',
+      'ZeroDivisionError: division by zero',
+    ].join('\n');
+    expect(cleanPythonTraceback(raw)).toBe(
+      ['Traceback (most recent call last):', '  File "main.py", line 4, in <module>', '    divide(1, 0)', 'ZeroDivisionError: division by zero'].join(
+        '\n',
+      ),
+    );
+  });
+
+  test('a missing module points at the Packages tab, with the install name', () => {
+    const raw = [
+      'Traceback (most recent call last):',
+      '  File "main.py", line 1, in <module>',
+      '    from sklearn import svm',
+      "ModuleNotFoundError: No module named 'sklearn'",
+      "The module 'scikit-learn' is included in the Pyodide distribution, but it is not installed.",
+      'You can install it by calling:',
+    ].join('\n');
+    const cleaned = cleanPythonTraceback(raw);
+    expect(cleaned).toContain('Hint: add "scikit-learn" to the Packages tab');
+    expect(cleaned).not.toContain('Pyodide distribution');
+  });
+});
+
+describe('buildPythonSandboxDocument', () => {
+  test('loads nothing before the first Run (no code)', () => {
+    expect(buildPythonSandboxDocument('', 'numpy')).not.toContain('pyodide.js');
+  });
+
+  test('embeds code safely, even with a closing script tag in a string', () => {
+    const doc = buildPythonSandboxDocument('print("</script><b>x</b>")', '');
+    expect(doc).toContain('pyodide.js');
+    expect(doc).not.toContain('print("</script>');
   });
 });

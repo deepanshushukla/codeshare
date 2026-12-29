@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Code2, Flag, GitFork, Maximize2, Play, RotateCw, ShieldAlert, X } from 'lucide-react';
 import { fetchPublished, type PublishedRoom } from '../lib/publish';
-import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../lib/sandbox';
+import { SANDBOX_PERMISSIONS } from '../lib/sandbox';
+import { SESSION_TYPE_LABEL, publishedCodeFields, publishedSandboxDocument, publishedSourceFiles } from '../lib/publishedRoom';
 import { createRoom } from '../lib/rooms';
 import { ensureAnonymousSession } from '../lib/supabase';
 import { generateSessionId } from '../lib/randomId';
@@ -11,22 +12,6 @@ import NotFound from './NotFound';
 import styles from './PublishedRoute.module.scss';
 
 type LoadState = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'ready'; room: PublishedRoom };
-
-function sourceFiles(room: PublishedRoom): Array<{ name: string; code: string }> {
-  const files =
-    room.sessionType === 'react'
-      ? [
-          { name: 'App.jsx', code: room.appJsx },
-          { name: 'components.jsx', code: room.componentsJsx },
-          { name: 'styles.css', code: room.reactCss },
-        ]
-      : [
-          { name: 'index.html', code: room.html },
-          { name: 'style.css', code: room.css },
-          { name: 'script.js', code: room.js },
-        ];
-  return files.filter((file) => file.code.trim());
-}
 
 /**
  * /p/:publishId -- a published, read-only snapshot of a room: the output full
@@ -64,11 +49,9 @@ export default function PublishedRoute() {
   const room = state.kind === 'ready' ? state.room : null;
   const srcDoc = useMemo(() => {
     if (!room) return '';
-    return room.sessionType === 'react'
-      ? buildReactSandboxDocument(room.appJsx, room.componentsJsx, room.reactCss)
-      : buildSandboxDocument(room.html, room.css, room.js);
+    return publishedSandboxDocument(room);
   }, [room]);
-  const files = useMemo(() => (room ? sourceFiles(room) : []), [room]);
+  const files = useMemo(() => (room ? publishedSourceFiles(room) : []), [room]);
 
   async function remix() {
     if (!room || remixing) return;
@@ -77,10 +60,7 @@ export default function PublishedRoute() {
     try {
       const userId = await ensureAnonymousSession();
       const id = generateSessionId();
-      const code =
-        room.sessionType === 'react'
-          ? { app_jsx: room.appJsx, components_jsx: room.componentsJsx, react_css: room.reactCss }
-          : { html: room.html, css: room.css, js: room.js };
+      const code = publishedCodeFields(room);
       const { error } = await createRoom({
         id,
         session_type: room.sessionType,
@@ -216,7 +196,7 @@ export default function PublishedRoute() {
                   Run
                 </button>
                 <p className={styles.coverHint}>
-                  {room.sessionType === 'react' ? 'React app' : 'HTML · CSS · JS'} made on CodeShare
+                  {SESSION_TYPE_LABEL[room.sessionType]} made on CodeShare
                 </p>
               </div>
             )}

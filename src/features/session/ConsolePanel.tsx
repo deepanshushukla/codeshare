@@ -62,7 +62,13 @@ const LEVEL_CLASS: Record<DisplayEntry['level'], string> = {
 // script in sandbox.ts) -- the only place user code ever runs. The entry it
 // adds locally for the typed command ('input' level) is purely cosmetic
 // echo text, not anything that gets executed in this window.
-export default function ConsolePanel({ onRepl }: { onRepl: (code: string) => void }) {
+export default function ConsolePanel({
+  onRepl,
+  placeholder = 'Run JavaScript here — Enter to run, Shift+Enter for a new line',
+}: {
+  onRepl: (code: string) => void;
+  placeholder?: string;
+}) {
   const [entries, setEntries] = useState<DisplayEntry[]>([]);
   const [input, setInput] = useState('');
 
@@ -141,7 +147,7 @@ export default function ConsolePanel({ onRepl }: { onRepl: (code: string) => voi
       <textarea
         aria-label="Console input"
         className={styles.input}
-        placeholder="Run JavaScript here — Enter to run, Shift+Enter for a new line"
+        placeholder={placeholder}
         rows={rows}
         value={input}
         onChange={(e) => setInput(e.target.value)}

@@ -5,6 +5,12 @@ import type { SessionType } from './sessionType';
 import type { RoomExportContent } from './exportActions';
 import styles from './RoomMenu.module.scss';
 
+const NEW_SESSION_LABEL: Record<SessionType, string> = {
+  web: 'Start a new JS App',
+  react: 'Start React App',
+  python: 'Start Python Script',
+};
+
 type Props = {
   exportContent: RoomExportContent;
   themeName: string;
@@ -52,9 +58,8 @@ export default function RoomMenu({
   onLogin,
   onLogout,
 }: Props) {
-  const currentType: SessionType = exportContent.sessionType === 'react' ? 'react' : 'web';
-  const otherType: SessionType = currentType === 'react' ? 'web' : 'react';
-  const newSessionLabel = otherType === 'react' ? 'Start React App' : 'Start a new JS App';
+  const currentType: SessionType = exportContent.sessionType ?? 'web';
+  const otherTypes = (Object.keys(NEW_SESSION_LABEL) as SessionType[]).filter((type) => type !== currentType);
 
   return (
     <DropdownMenu.Root modal={false}>
@@ -91,10 +96,12 @@ export default function RoomMenu({
           </DropdownMenu.Item>
 
           <DropdownMenu.Separator className={styles.separator} />
-          <DropdownMenu.Item className={styles.item} onSelect={() => onNewSession(otherType)}>
-            <Sparkles size={15} aria-hidden="true" />
-            {newSessionLabel}
-          </DropdownMenu.Item>
+          {otherTypes.map((type) => (
+            <DropdownMenu.Item key={type} className={styles.item} onSelect={() => onNewSession(type)}>
+              <Sparkles size={15} aria-hidden="true" />
+              {NEW_SESSION_LABEL[type]}
+            </DropdownMenu.Item>
+          ))}
           <DropdownMenu.Item className={styles.item} onSelect={onTakeBreak}>
             <Gamepad2 size={15} aria-hidden="true" />
             Take a break

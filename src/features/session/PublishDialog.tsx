@@ -32,6 +32,9 @@ type State =
 
 /** True when the room's code matches what's on the published page. */
 export function matchesPublished(code: RoomCodeFields, published: PublishedRoom): boolean {
+  if ('python_code' in code) {
+    return code.python_code === published.pythonCode && code.python_packages === published.pythonPackages;
+  }
   if ('app_jsx' in code) {
     return (
       code.app_jsx === published.appJsx &&

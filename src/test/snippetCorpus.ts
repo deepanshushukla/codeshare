@@ -27,6 +27,9 @@ export type Snippet = {
   js?: string;
   appJsx?: string;
   componentsJsx?: string;
+  // Python mode: main.py and the Packages tab (requirements.txt).
+  python?: string;
+  requirements?: string;
   // Performed inside the Output frame, in order, after the code has run.
   actions?: SnippetAction[];
   // Answer typed into any prompt() (confirm() is accepted, alert() dismissed).
@@ -302,5 +305,96 @@ function App() {
     logs: [],
     errors: ['user is not defined'],
     skipLint: true,
+  },
+];
+
+// Python rooms (Pyodide). print() rows arrive as Console logs and stderr as
+// warnings; tracebacks are runtime errors. These download Python (and any
+// packages) from jsDelivr/PyPI, so they are slower than the JS ones.
+export const PYTHON_SNIPPETS: Snippet[] = [
+  {
+    name: 'print, f-strings and a loop',
+    python: `name = "CodeShare"
+print(f"Hello from {name}!")
+for i in range(1, 4):
+    print(i, "squared is", i * i)`,
+    logs: ['Hello from CodeShare!', '1 squared is 1', '2 squared is 4', '3 squared is 9'],
+  },
+  {
+    name: 'printing lists, dicts and None',
+    python: `print([1, 2, 3], {"a": 1}, None, True)
+print(*["x", "y"], sep="-")`,
+    logs: ["[1, 2, 3] {'a': 1} None True", 'x-y'],
+  },
+  {
+    name: "print(..., end='') joins lines like a terminal",
+    python: `print("a", end="")
+print("b")
+print("tail", end="")`,
+    logs: ['ab', 'tail'],
+  },
+  {
+    name: 'stderr shows as a warning',
+    python: `import sys
+print("oops", file=sys.stderr)`,
+    logs: [],
+    warnings: ['oops'],
+  },
+  {
+    name: 'traceback points at main.py, not Pyodide internals',
+    python: `def divide(a, b):
+    return a / b
+
+divide(1, 0)`,
+    logs: [],
+    errors: ['ZeroDivisionError: division by zero', 'File "main.py", line 4'],
+  },
+  {
+    name: 'input() asks with prompt() and echoes the answer',
+    python: `name = input("Your name: ")
+print(f"Hi, {name}!")`,
+    promptAnswer: 'Ada',
+    logs: ['Your name: Ada', 'Hi, Ada!'],
+  },
+  {
+    name: 'top-level await and asyncio',
+    python: `import asyncio
+
+async def greet():
+    await asyncio.sleep(0.01)
+    return "done"
+
+print(await greet())`,
+    logs: ['done'],
+  },
+  {
+    name: 'import without listing the package hints at the Packages tab',
+    python: `import numpy as np
+print(np.arange(3))`,
+    logs: [],
+    errors: ["ModuleNotFoundError: No module named 'numpy'", 'add "numpy" to the Packages tab'],
+  },
+  {
+    name: 'numpy from the Packages tab',
+    requirements: `# one package per line
+numpy`,
+    python: `import numpy as np
+a = np.arange(10)
+print(a.sum(), a.mean())`,
+    logs: ['45 4.5'],
+  },
+  {
+    name: 'pure-Python package from PyPI',
+    requirements: 'pip install tabulate',
+    python: `from tabulate import tabulate
+print(tabulate([["a", 1]], tablefmt="plain"))`,
+    logs: ['a  1'],
+  },
+  {
+    name: 'a package that cannot be installed says so',
+    requirements: 'this-package-does-not-exist-codeshare',
+    python: `print("never runs")`,
+    logs: [],
+    errors: ['Could not install', 'this-package-does-not-exist-codeshare'],
   },
 ];

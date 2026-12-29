@@ -7,9 +7,9 @@
 // flags -- which is how a dead React onSubmit and a blank `getName()` row
 // both shipped with a fully green unit-test suite.
 import { expect, test, type Page } from '@playwright/test';
-import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../src/lib/sandbox';
+import { SANDBOX_PERMISSIONS, buildPythonSandboxDocument, buildReactSandboxDocument, buildSandboxDocument } from '../src/lib/sandbox';
 import { formatConsoleArg } from '../src/lib/formatConsoleArg';
-import { JS_SNIPPETS, REACT_SNIPPETS, type Snippet } from '../src/test/snippetCorpus';
+import { JS_SNIPPETS, PYTHON_SNIPPETS, REACT_SNIPPETS, type Snippet } from '../src/test/snippetCorpus';
 
 type Relayed = { type: 'console'; level: string; args: unknown[] } | { type: 'runtime-error'; message: string };
 
@@ -64,15 +64,19 @@ async function relayed(page: Page) {
   };
 }
 
-async function check(page: Page, doc: string, snippet: Snippet) {
+async function check(page: Page, doc: string, snippet: Snippet, timeout = 10_000) {
   const frame = await mountSandbox(page, doc, snippet);
+  // A Python run ends when its status line says so (finished or failed).
+  if (snippet.python !== undefined) {
+    await expect(frame.locator('#__cs_status')).toHaveAttribute('data-state', /^(done|error)$/, { timeout });
+  }
 
   for (const action of snippet.actions ?? []) {
     if ('click' in action) await frame.locator(action.click).first().click();
     else await frame.locator(action.fill).first().fill(action.value);
   }
 
-  await expect.poll(async () => (await relayed(page)).logs, { timeout: 10_000 }).toEqual(snippet.logs);
+  await expect.poll(async () => (await relayed(page)).logs, { timeout }).toEqual(snippet.logs);
   for (const [selector, text] of Object.entries(snippet.text ?? {})) {
     await expect(frame.locator(selector)).toHaveText(text);
   }
@@ -91,6 +95,7 @@ async function check(page: Page, doc: string, snippet: Snippet) {
     await expect
       .poll(async () => (await relayed(page)).errors.some((e) => e.includes(expected)), {
         message: `expected a runtime error containing "${expected}"`,
+        timeout,
       })
       .toBe(true);
   }
@@ -108,5 +113,18 @@ test.describe('React sandbox', () => {
   for (const snippet of REACT_SNIPPETS) {
     test(snippet.name, ({ page }) =>
       check(page, buildReactSandboxDocument(snippet.appJsx ?? '', snippet.componentsJsx ?? '', ''), snippet));
+  }
+});
+
+// Pyodide is ~10 MB, and package installs hit jsDelivr/PyPI. The program
+// finishing is what the status line reports, so wait for that before
+// asserting "nothing else arrived".
+test.describe('Python sandbox', () => {
+  test.describe.configure({ timeout: 120_000 });
+  for (const snippet of PYTHON_SNIPPETS) {
+    test(snippet.name, async ({ page }) => {
+      const doc = buildPythonSandboxDocument(snippet.python ?? '', snippet.requirements ?? '');
+      await check(page, doc, snippet, 90_000);
+    });
   }
 });

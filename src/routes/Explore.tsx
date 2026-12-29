@@ -96,7 +96,7 @@ function GalleryCard({ entry }: { entry: GalleryEntry }) {
       </span>
       <span className={styles.cardBody}>
         <span className={styles.cardTitle}>{title}</span>
-        <span className={styles.badge}>{entry.sessionType === 'react' ? 'React' : 'HTML · CSS · JS'}</span>
+        <span className={styles.badge}>{entry.sessionType === 'react' ? 'React' : entry.sessionType === 'python' ? 'Python' : 'HTML · CSS · JS'}</span>
       </span>
     </Link>
   );

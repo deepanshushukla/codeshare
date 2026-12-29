@@ -8,11 +8,20 @@ import { tags as t } from '@lezer/highlight';
 import { html } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { javascript } from '@codemirror/lang-javascript';
+import { python } from '@codemirror/lang-python';
 import { forceLinting, linter, lintGutter, type Diagnostic } from '@codemirror/lint';
 import { lintJs } from '../../lib/jsLinter';
 import styles from './EditorPane.module.scss';
 
-const LANGUAGE_EXTENSIONS = { html: html(), css: css(), javascript: javascript(), jsx: javascript({ jsx: true }) };
+const LANGUAGE_EXTENSIONS = {
+  html: html(),
+  css: css(),
+  javascript: javascript(),
+  jsx: javascript({ jsx: true }),
+  python: python(),
+  // requirements.txt: Python's grammar is close enough to color its # comments.
+  requirements: python(),
+};
 
 // File-type metadata (glyph + accent color + display filename), mirroring
 // the design handoff's META map (design_handoff_codeshare, lines ~332-336).
@@ -23,6 +32,8 @@ const META: Record<keyof typeof LANGUAGE_EXTENSIONS, { file: string; glyph: stri
   css: { file: 'style.css', glyph: '{}', color: 'oklch(0.72 0.13 250)' },
   javascript: { file: 'script.js', glyph: 'JS', color: 'oklch(0.84 0.14 95)' },
   jsx: { file: 'App.jsx', glyph: 'JSX', color: 'oklch(0.74 0.15 220)' },
+  python: { file: 'main.py', glyph: 'PY', color: 'oklch(0.76 0.13 235)' },
+  requirements: { file: 'requirements.txt', glyph: 'PKG', color: 'oklch(0.8 0.14 85)' },
 };
 
 // Colors here are CSS custom properties (the --ed/--text/--acc/--tk-* design

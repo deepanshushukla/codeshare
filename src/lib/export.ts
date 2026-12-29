@@ -104,3 +104,73 @@ export async function buildReactZipBlob({ appJsx, componentsJsx, reactCss }: Rea
   zip.file('styles.css', reactCss, { createFolders: false });
   return zip.generateAsync({ type: 'blob' });
 }
+
+export type PythonExportContent = { pythonCode: string; pythonPackages: string };
+
+// Pinned like the React CDN scripts above; keep in step with PYODIDE_VERSION
+// in sandbox.ts (this file deliberately doesn't import from there).
+const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+
+/**
+ * A standalone page that installs the room's packages and runs main.py with
+ * Pyodide, printing into the page. Opened from disk it needs an internet
+ * connection (Pyodide and packages come from jsDelivr/PyPI).
+ */
+export function buildPythonHtmlFile({ pythonCode, pythonPackages }: PythonExportContent): string {
+  const config = JSON.stringify({ code: pythonCode, requirements: pythonPackages }).replace(/<\/script/gi, '<\\/script');
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>main.py</title>
+    <style>body { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 1rem; } .err { color: #c62828; }</style>
+    <script src="${PYODIDE_INDEX_URL}pyodide.js"></script>
+  </head>
+  <body>
+    <pre id="out">Loading Python…\n</pre>
+    <script>
+      (async function () {
+        var config = ${config};
+        var out = document.getElementById('out');
+        function write(text, cls) {
+          var span = document.createElement('span');
+          if (cls) span.className = cls;
+          span.textContent = text + '\\n';
+          out.appendChild(span);
+        }
+        try {
+          var pyodide = await loadPyodide({ indexURL: '${PYODIDE_INDEX_URL}' });
+          var packages = config.requirements
+            .split('\\n')
+            .map(function (l) { return l.replace(/(^|\\s)#.*$/, '').trim(); })
+            .filter(function (l) { return l && l.charAt(0) !== '-'; });
+          if (packages.length) {
+            await pyodide.loadPackage('micropip');
+            var micropip = pyodide.pyimport('micropip');
+            for (var i = 0; i < packages.length; i++) await micropip.install(packages[i]);
+          }
+          out.textContent = '';
+          pyodide.setStdout({ batched: function (t) { write(t); } });
+          pyodide.setStderr({ batched: function (t) { write(t, 'err'); } });
+          await pyodide.runPythonAsync(config.code, { filename: 'main.py' });
+        } catch (e) {
+          write(String(e && e.message ? e.message : e), 'err');
+        }
+      })();
+    </script>
+  </body>
+</html>`;
+}
+
+export async function buildPythonZipBlob({ pythonCode, pythonPackages }: PythonExportContent): Promise<Blob> {
+  const zip = new JSZip();
+  zip.file('main.py', pythonCode, { createFolders: false });
+  zip.file('requirements.txt', pythonPackages, { createFolders: false });
+  zip.file(
+    'README.md',
+    '# CodeShare Python room\n\nRun it locally:\n\n```\npip install -r requirements.txt\npython main.py\n```\n\nOr open index.html in a browser (needs an internet connection).\n',
+    { createFolders: false },
+  );
+  zip.file('index.html', buildPythonHtmlFile({ pythonCode, pythonPackages }), { createFolders: false });
+  return zip.generateAsync({ type: 'blob' });
+}

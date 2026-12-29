@@ -2,13 +2,19 @@ import { saveAs } from 'file-saver';
 import {
   buildHtmlFile,
   buildZipBlob,
+  buildPythonHtmlFile,
+  buildPythonZipBlob,
   buildReactHtmlFile,
   buildReactZipBlob,
   type ExportContent,
+  type PythonExportContent,
   type ReactExportContent,
 } from '../../lib/export';
 
-export type RoomExportContent = ({ sessionType?: 'web' } & ExportContent) | ({ sessionType: 'react' } & ReactExportContent);
+export type RoomExportContent =
+  | ({ sessionType?: 'web' } & ExportContent)
+  | ({ sessionType: 'react' } & ReactExportContent)
+  | ({ sessionType: 'python' } & PythonExportContent);
 
 function timestampedName(extension: string): string {
   return `CodeShare_${new Date().toISOString().replace(/[:.]/g, '-')}.${extension}`;
@@ -23,10 +29,20 @@ function timestampedName(extension: string): string {
 export async function exportRoom(kind: 'html' | 'zip', content: RoomExportContent): Promise<string> {
   const filename = timestampedName(kind);
   if (kind === 'html') {
-    const file = content.sessionType === 'react' ? buildReactHtmlFile(content) : buildHtmlFile(content);
+    const file =
+      content.sessionType === 'react'
+        ? buildReactHtmlFile(content)
+        : content.sessionType === 'python'
+          ? buildPythonHtmlFile(content)
+          : buildHtmlFile(content);
     saveAs(new Blob([file], { type: 'text/html;charset=utf-8' }), filename);
   } else {
-    const blob = content.sessionType === 'react' ? await buildReactZipBlob(content) : await buildZipBlob(content);
+    const blob =
+      content.sessionType === 'react'
+        ? await buildReactZipBlob(content)
+        : content.sessionType === 'python'
+          ? await buildPythonZipBlob(content)
+          : await buildZipBlob(content);
     saveAs(blob, filename);
   }
   return filename;

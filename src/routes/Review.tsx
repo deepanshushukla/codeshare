@@ -11,7 +11,8 @@ import {
   type ReviewEntry,
 } from '../lib/gallery';
 import { fetchPublished, type GalleryStatus, type PublishedRoom } from '../lib/publish';
-import { SANDBOX_PERMISSIONS, buildReactSandboxDocument, buildSandboxDocument } from '../lib/sandbox';
+import { SANDBOX_PERMISSIONS } from '../lib/sandbox';
+import { publishedSandboxDocument, publishedSourceFiles } from '../lib/publishedRoom';
 import styles from './Gallery.module.scss';
 
 const STATUS_LABEL: Record<GalleryStatus, string> = {
@@ -157,9 +158,7 @@ function ReviewOne({ publishId }: { publishId: string }) {
 
   const srcDoc = useMemo(() => {
     if (!room) return '';
-    return room.sessionType === 'react'
-      ? buildReactSandboxDocument(room.appJsx, room.componentsJsx, room.reactCss)
-      : buildSandboxDocument(room.html, room.css, room.js);
+    return publishedSandboxDocument(room);
   }, [room]);
 
   async function act(action: ModerationAction) {
@@ -212,20 +211,7 @@ function ReviewOne({ publishId }: { publishId: string }) {
       <iframe className={styles.preview} title="Preview" srcDoc={srcDoc} sandbox={SANDBOX_PERMISSIONS} />
       <details className={styles.source}>
         <summary>Code</summary>
-        {(room.sessionType === 'react'
-          ? [
-              ['App.jsx', room.appJsx],
-              ['components.jsx', room.componentsJsx],
-              ['styles.css', room.reactCss],
-            ]
-          : [
-              ['index.html', room.html],
-              ['style.css', room.css],
-              ['script.js', room.js],
-            ]
-        )
-          .filter(([, code]) => code.trim())
-          .map(([name, code]) => (
+        {publishedSourceFiles(room).map(({ name, code }) => (
             <div key={name}>
               <p className={styles.fileName}>{name}</p>
               <pre className={styles.code}>{code}</pre>

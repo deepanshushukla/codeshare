@@ -13,7 +13,7 @@ export type ModerationAction = 'approve' | 'reject' | 'hide' | 'unlist';
 export const GALLERY_PAGE_SIZE = 24;
 
 type Row = Record<string, string | null>;
-const sessionTypeOf = (value: string | null): SessionType => (value === 'react' ? 'react' : 'web');
+const sessionTypeOf = (value: string | null): SessionType => (value === 'react' || value === 'python' ? value : 'web');
 
 function friendlySubmitError(message: string): string {
   if (message.includes('account required')) return 'Log in to submit to the gallery.';
