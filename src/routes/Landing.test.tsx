@@ -402,3 +402,10 @@ test('a challenge link (?play=1&beat=14) opens the game with the score to beat',
   expect(window.location.search).toBe('');
   closeBreakMode();
 });
+
+test('the home page description mentions every room type, within a search-snippet length', () => {
+  renderLanding();
+  const description = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
+  for (const word of ['HTML', 'CSS', 'JavaScript', 'React', 'Python']) expect(description).toContain(word);
+  expect(description.length).toBeLessThanOrEqual(160);
+});

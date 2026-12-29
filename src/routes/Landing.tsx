@@ -26,7 +26,7 @@ const JSON_LD = {
   name: 'CodeShare',
   url: 'https://codeshare.in/',
   description:
-    "Write and run HTML, CSS, and JavaScript together in real time. Share one link, see everyone's edits and the live output instantly.",
+    "Write and run HTML, CSS, JavaScript, React and Python together in real time. Share one link, see everyone's edits and the output live.",
   applicationCategory: 'DeveloperApplication',
   operatingSystem: 'Any',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -258,7 +258,7 @@ export default function Landing() {
     <div className={styles.page}>
       <PageSeo
         title="CodeShare — Real-Time Collaborative Code Editor Online"
-        description="Write and run HTML, CSS, and JavaScript together in real time. Share one link, see everyone's edits and the live output instantly — no sign-up required."
+        description="Write and run HTML, CSS, JavaScript, React and Python together in real time. Share one link, see everyone's edits and the output live — no sign-up required."
         path="/"
         jsonLd={JSON_LD}
       />
