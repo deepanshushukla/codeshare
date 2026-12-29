@@ -77,7 +77,16 @@ export default function SessionWorkspace({
   // the row's is_private once it has loaded -- so making the room private
   // moves this client off the topic other viewers are still subscribed to.
   const [channelPrivate, setChannelPrivate] = useState(initialIsPrivate);
-  const { channel, status: channelStatus } = useSessionChannel(sessionId, userId, channelPrivate);
+  // Join the live channel only once the room row exists: Realtime checks
+  // the room in Postgres at join time, so joining while a brand-new room is
+  // still being created is refused ("Unauthorized"), which flashed the
+  // Reconnecting banner and pushed the panes down until the retry.
+  const [channelRoom, setChannelRoom] = useState<string | null>(null);
+  const { channel, status: channelStatus } = useSessionChannel(
+    sessionId,
+    channelRoom === sessionId ? userId : null,
+    channelPrivate,
+  );
   const { html, css, js, connectionStatus, updateField, isPrivate, ownerId, title, setPrivacy, loading, accessRevoked } = useSession(
     sessionId,
     userId,
@@ -90,8 +99,10 @@ export default function SessionWorkspace({
   );
   const { users, name, setName } = usePresence(userId, channel);
   useEffect(() => {
-    if (!loading) setChannelPrivate(isPrivate);
-  }, [loading, isPrivate]);
+    if (loading) return;
+    setChannelPrivate(isPrivate);
+    setChannelRoom(sessionId);
+  }, [loading, isPrivate, sessionId]);
   useEffect(() => {
     if (accessRevoked) onAccessRevoked();
   }, [accessRevoked, onAccessRevoked]);
