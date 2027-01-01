@@ -1,0 +1,6 @@
+# Shows the "Sponsor" button on the repo. Keep these in sync with the
+# VITE_SUPPORT_* links behind the site's Support menu (supportLinks.ts).
+github: deepanshushukla
+custom:
+  - https://pages.razorpay.com/supportcodeshare
+  - https://paypal.me/codesharein
