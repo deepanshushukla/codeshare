@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, Compass, Gamepad2, GitFork, Play, Rocket, Glob
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { generateSessionId } from '../lib/randomId';
 import type { SessionType } from '../features/session/sessionType';
+import { buildRoomPath } from '../lib/roomPath';
 import ThemeButton from '../features/theme/ThemeButton';
 import ThemeDrawer from '../features/theme/ThemeDrawer';
 import { useRoomTransition } from '../features/transition/RoomTransitionProvider';
@@ -106,17 +107,6 @@ const FEATURES = [
 // marquee's -50% translate loops seamlessly. Every item -- including the last
 // of each half, i.e. the looping seam -- gets a trailing diamond separator.
 const TICKER_WORDS = ['HTML', 'CSS', 'JavaScript', 'React', 'Python', 'Console', 'Output', 'One link'];
-
-// `?private=0|1` is always present (not just when private) -- SessionRoute
-// reads it as an explicit hint for a room that doesn't exist yet (see its
-// `rawPrivate` parsing), so a brand-new anonymous-visitor room needs the
-// explicit "0" rather than an absent param that could be read as "unknown."
-function buildRoomPath(roomId: string, type: SessionType, isPrivateRoom: boolean): string {
-  const params = [];
-  if (type !== 'web') params.push(`type=${type}`);
-  params.push(`private=${isPrivateRoom ? 1 : 0}`);
-  return `/code/${roomId}?${params.join('&')}`;
-}
 
 export default function Landing() {
   const newRoomId = useMemo(() => generateSessionId(), []);
