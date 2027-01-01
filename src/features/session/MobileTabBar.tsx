@@ -2,7 +2,7 @@ import { TAB_KEYS, type TabsState } from './useTabsQueryParam';
 import styles from './MobileTabBar.module.scss';
 
 // Glyph + label per pane, matching the design handoff's TABS map
-// (design_handoff_codeshare/CodeShare v2.dc.html, lines 337-342). The same
+// (docs/design-handoff/CodeShare v2.dc.html, lines 337-342). The same
 // five keys and the same order as TAB_KEYS, which is also what the Alt+1-5
 // shortcut and the desktop TabBar use -- the sliding pill's position is
 // derived from that shared order, so it must not be re-declared here.

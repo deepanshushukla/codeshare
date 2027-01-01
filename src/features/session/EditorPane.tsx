@@ -24,7 +24,7 @@ const LANGUAGE_EXTENSIONS = {
 };
 
 // File-type metadata (glyph + accent color + display filename), mirroring
-// the design handoff's META map (design_handoff_codeshare, lines ~332-336).
+// the design handoff's META map (docs/design-handoff, lines ~332-336).
 // Derived locally from `language` rather than threaded through as props so
 // existing call sites (SessionWorkspace.tsx) don't need to change.
 const META: Record<keyof typeof LANGUAGE_EXTENSIONS, { file: string; glyph: string; color: string }> = {

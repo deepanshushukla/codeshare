@@ -9,8 +9,8 @@
 **Tech Stack:** React 19, `react-resizable-panels`, CodeMirror 6, `@radix-ui/react-dropdown-menu`, Sass Modules, Vitest + React Testing Library.
 
 **Spec:**
-- `design_handoff_codeshare/README.md` — "Screens → 2. Room" (lines 124–157), "Toast" (lines 174–175), "Interactions & Behavior" (lines 179–187)
-- `design_handoff_codeshare/CodeShare v2.dc.html` — Room markup (lines 161–282), Theme-drawer-adjacent toast/warp markup (lines 312–322), `TABS`/`META` consts (lines 332–343), `renderVals()` tab/log/pill derivation (lines 573–647), `toggleTab`/`run`/`editKey` (lines 511–571)
+- `docs/design-handoff/README.md` — "Screens → 2. Room" (lines 124–157), "Toast" (lines 174–175), "Interactions & Behavior" (lines 179–187)
+- `docs/design-handoff/CodeShare v2.dc.html` — Room markup (lines 161–282), Theme-drawer-adjacent toast/warp markup (lines 312–322), `TABS`/`META` consts (lines 332–343), `renderVals()` tab/log/pill derivation (lines 573–647), `toggleTab`/`run`/`editKey` (lines 511–571)
 - Depends on: `docs/superpowers/plans/2026-10-17-codeshare-design-system.md` (tokens, `useTheme`, `ThemeButton`, `ThemeDrawer`)
 
 ## Global Constraints

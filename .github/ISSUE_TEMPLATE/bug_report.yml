@@ -1,0 +1,35 @@
+name: Bug report
+description: Something on CodeShare isn't working
+labels: [bug]
+body:
+  - type: dropdown
+    id: room
+    attributes:
+      label: Room type
+      options: [Web, React, Python, Not in a room]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Code that shows the problem
+      description: The smallest snippet that reproduces it, or a room link.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: e.g. Chrome 131 on macOS
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or console errors

@@ -3,7 +3,7 @@ import { useTheme } from '../../features/theme/ThemeProvider';
 import { tokenizeJs, tokenizePython, type Token } from '../../lib/highlightJs';
 import styles from './OrbitVisual.module.scss';
 
-// Translated from the design handoff's hero visual (`design_handoff_codeshare/
+// Translated from the design handoff's hero visual (`docs/design-handoff/
 // CodeShare v2.dc.html` lines 89-113 / 331 / 443-446): an orbiting ring of
 // file-type chips around a center "editor" card that types out a snippet
 // one character at a time, then pauses (+50 extra ticks) and moves on to the

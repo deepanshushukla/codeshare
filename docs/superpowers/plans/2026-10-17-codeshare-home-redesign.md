@@ -9,8 +9,8 @@
 **Tech Stack:** React 19, React Router v7 `Link`/`useNavigate`, Sass Modules, `lucide-react` icons, Vitest + React Testing Library + fake timers.
 
 **Spec:**
-- `design_handoff_codeshare/README.md` — "Screens → 1. Home" (lines 87–123), "Room-creation transition" (lines 167–172), "Toast" is Room-only (not used here)
-- `design_handoff_codeshare/CodeShare v2.dc.html` — Home markup (lines 48–157), `FEATURES`/`TICKER`/`HERO` consts (lines 332, 344–352), `RX.js`/`hlNodes`/`MAP` tokenizer (lines 360, 365–378), `newRoom()`/key handler (lines 437–438, 556–561)
+- `docs/design-handoff/README.md` — "Screens → 1. Home" (lines 87–123), "Room-creation transition" (lines 167–172), "Toast" is Room-only (not used here)
+- `docs/design-handoff/CodeShare v2.dc.html` — Home markup (lines 48–157), `FEATURES`/`TICKER`/`HERO` consts (lines 332, 344–352), `RX.js`/`hlNodes`/`MAP` tokenizer (lines 360, 365–378), `newRoom()`/key handler (lines 437–438, 556–561)
 - Depends on: `docs/superpowers/plans/2026-10-17-codeshare-design-system.md` (Tasks 2, 4, 5, 6, 7, 8 — `useTheme`, `ThemeButton`, `ThemeDrawer`, motion keyframes, `ScanlineOverlay`/`ThemeProvider` already mounted in `App.tsx`)
 
 ## Global Constraints

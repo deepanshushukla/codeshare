@@ -9,8 +9,8 @@
 **Tech Stack:** React 19 context + hooks, `@radix-ui/react-dialog` (existing dependency), Sass Modules, Vitest + React Testing Library.
 
 **Spec:**
-- `design_handoff_codeshare/README.md` — "Design Tokens" section (lines 20–82), "Theme drawer" screen (lines 158–166), "Persistence" bullet (line 185), "Motion" bullet (line 186)
-- `design_handoff_codeshare/CodeShare v2.dc.html` — `THEMES`/`HUES` consts (lines 353–358), `palette()` (lines 471–497), `applyTheme()` (lines 499–507), theme drawer markup (lines 285–310), localStorage shape (lines 380–397, 463–468)
+- `docs/design-handoff/README.md` — "Design Tokens" section (lines 20–82), "Theme drawer" screen (lines 158–166), "Persistence" bullet (line 185), "Motion" bullet (line 186)
+- `docs/design-handoff/CodeShare v2.dc.html` — `THEMES`/`HUES` consts (lines 353–358), `palette()` (lines 471–497), `applyTheme()` (lines 499–507), theme drawer markup (lines 285–310), localStorage shape (lines 380–397, 463–468)
 
 ## Global Constraints
 
@@ -154,7 +154,7 @@ Expected: FAIL — module does not exist
 
 - [ ] **Step 3: Implement `src/lib/theme.ts`**
 
-Port `THEMES`, `HUES`, and the body of `palette()` verbatim from `design_handoff_codeshare/CodeShare v2.dc.html` lines 353–358 and 471–497 (translate the JS object-literal style 1:1 into the typed signature above — every numeric constant in that function is spec-fixed, not a free choice). `HUES` stores `{ name, deg }` instead of the handoff's `[name, deg]` tuple. `applyTheme` mirrors `applyTheme()` at lines 499–507.
+Port `THEMES`, `HUES`, and the body of `palette()` verbatim from `docs/design-handoff/CodeShare v2.dc.html` lines 353–358 and 471–497 (translate the JS object-literal style 1:1 into the typed signature above — every numeric constant in that function is spec-fixed, not a free choice). `HUES` stores `{ name, deg }` instead of the handoff's `[name, deg]` tuple. `applyTheme` mirrors `applyTheme()` at lines 499–507.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -327,11 +327,11 @@ git commit -m "feat: add ThemeProvider/useTheme"
 
 - [ ] **Step 1: Add the Google Fonts links to `index.html`**
 
-Copy the `<link>` block verbatim from `design_handoff_codeshare/CodeShare v2.dc.html` lines 12–14 into `index.html`'s `<head>`.
+Copy the `<link>` block verbatim from `docs/design-handoff/CodeShare v2.dc.html` lines 12–14 into `index.html`'s `<head>`.
 
 - [ ] **Step 2: Create `src/styles/motion.scss`**
 
-Copy the 15 `@keyframes` blocks verbatim from `design_handoff_codeshare/CodeShare v2.dc.html` lines 27–42, plus:
+Copy the 15 `@keyframes` blocks verbatim from `docs/design-handoff/CodeShare v2.dc.html` lines 27–42, plus:
 
 ```scss
 :root { --play: running; }
