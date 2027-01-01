@@ -1,0 +1,178 @@
+@use '../../styles/controls' as controls;
+
+// One slim row under a header. Muted so it never competes with Run.
+.bar {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklch, var(--acc) 6%, var(--bg));
+  font: 500 13px var(--font-sans);
+  color: var(--muted);
+}
+
+.sparkle {
+  flex: none;
+  color: var(--acc);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.short {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+.open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: 600 13px var(--font-sans);
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover,
+  &[data-state='open'] {
+    background: color-mix(in oklch, var(--acc) 12%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+.close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text);
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 1px;
+  }
+}
+
+// Same surface as the Support menu and the room's hamburger menu.
+.panel {
+  @include controls.room-overlay-surface;
+
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(20rem, calc(100vw - 24px));
+  padding: 10px;
+  border-radius: 12px;
+}
+
+.panelTitle {
+  padding: 2px 6px 6px;
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.card {
+  padding: 8px 6px;
+  border-top: 1px solid var(--line);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardTitle {
+  font: 600 14px var(--font-sans);
+  color: var(--text);
+}
+
+.python {
+  color: oklch(0.72 0.14 250);
+}
+
+.explore {
+  color: var(--acc);
+}
+
+.support {
+  color: oklch(0.7 0.19 15);
+  fill: currentColor;
+}
+
+.pitch {
+  margin: 4px 0 8px 24px;
+  font: 400 13px/1.4 var(--font-sans);
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 24px;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-pill);
+  font: 600 12px var(--font-sans);
+  color: var(--text);
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+
+  &[data-highlighted],
+  &:hover {
+    border-color: var(--acc);
+    color: var(--acc);
+  }
+}
