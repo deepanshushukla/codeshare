@@ -24,6 +24,8 @@ import { openBreakMode } from '../breakMode/breakModeStore';
 import { useToast } from './useToast';
 import { useBreakpoint } from './useBreakpoint';
 import { generateSessionId } from '../../lib/randomId';
+import { buildRoomPath } from '../../lib/roomPath';
+import WhatsNewBar from '../whatsNew/WhatsNewBar';
 import styles from './Header.module.scss';
 
 // How far off the bottom of the viewport the toast floats, per layout.
@@ -148,123 +150,130 @@ export default function Header({
     window.open(`${window.location.origin}/code/${generateSessionId()}${suffix}`, '_blank');
   }, []);
 
+  // A fresh Python room for the What's new panel; fixed for this header's
+  // life so the link doesn't change under the pointer.
+  const [pythonRoomHref] = useState(() => buildRoomPath(generateSessionId(), 'python', false));
+
   return (
-    <header className={styles.header}>
-      <Link to="/" className={styles.logo} title="Home" aria-label="Home">
-        <span className={styles.brace}>{'{'}</span>
-        {/* CSS-hidden below 760px, where only the braces remain as a mark. */}
-        <span className={styles.wordmark}>CodeShare</span>
-        <span className={styles.brace}>{'}'}</span>
-      </Link>
+    <>
+      <header className={styles.header}>
+        <Link to="/" className={styles.logo} title="Home" aria-label="Home">
+          <span className={styles.brace}>{'{'}</span>
+          {/* CSS-hidden below 760px, where only the braces remain as a mark. */}
+          <span className={styles.wordmark}>CodeShare</span>
+          <span className={styles.brace}>{'}'}</span>
+        </Link>
 
-      {/* Owner-only. Server-enforced too (RLS + a trigger on `sessions`, see
-          useSession's setPrivacy) -- this is the affordance, not the guard. A
-          room with no owner (made anonymously, owner_id null) has isOwner
-          false for everyone, so nobody gets the switch there. */}
-      {isOwner && (
-        <span className={styles.nudgeAnchor}>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isPrivate}
-            aria-label="Private room"
-            className={styles.privacySwitch}
-            onClick={() => {
-              dismissNudge();
-              if (canMakePrivate) setAuthMode('signup');
-              else onTogglePrivacy();
-            }}
-            title={
-              canMakePrivate
-                ? 'Sign up to make this room private'
-                : isPrivate
-                  ? 'Private — only you can open this room. Click to make it public.'
-                  : 'Public — anyone with the link can open it. Click to make it private.'
-            }
-          >
-            {isPrivate ? <Lock size={14} aria-hidden="true" /> : <Globe size={14} aria-hidden="true" />}
-            <span className={styles.privacyLabel}>{isPrivate ? 'Private' : 'Public'}</span>
-            <span className={styles.track} aria-hidden="true">
-              <span className={styles.thumb} />
-            </span>
-          </button>
-          <PrivacyNudge enabled={nudgeEnabled} onDismiss={() => setNudgeDismissed(true)} align="left" />
-        </span>
-      )}
+        {/* Owner-only. Server-enforced too (RLS + a trigger on `sessions`, see
+            useSession's setPrivacy) -- this is the affordance, not the guard. A
+            room with no owner (made anonymously, owner_id null) has isOwner
+            false for everyone, so nobody gets the switch there. */}
+        {isOwner && (
+          <span className={styles.nudgeAnchor}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isPrivate}
+              aria-label="Private room"
+              className={styles.privacySwitch}
+              onClick={() => {
+                dismissNudge();
+                if (canMakePrivate) setAuthMode('signup');
+                else onTogglePrivacy();
+              }}
+              title={
+                canMakePrivate
+                  ? 'Sign up to make this room private'
+                  : isPrivate
+                    ? 'Private — only you can open this room. Click to make it public.'
+                    : 'Public — anyone with the link can open it. Click to make it private.'
+              }
+            >
+              {isPrivate ? <Lock size={14} aria-hidden="true" /> : <Globe size={14} aria-hidden="true" />}
+              <span className={styles.privacyLabel}>{isPrivate ? 'Private' : 'Public'}</span>
+              <span className={styles.track} aria-hidden="true">
+                <span className={styles.thumb} />
+              </span>
+            </button>
+            <PrivacyNudge enabled={nudgeEnabled} onDismiss={() => setNudgeDismissed(true)} align="left" />
+          </span>
+        )}
 
-      {/* Below 760px the bottom MobileTabBar is the pane selector, so the
-          header carries no tabs there -- the empty box stays as the flex
-          spacer that pushes the actions right. */}
-      <div className={styles.center}>{!isMobile && tabBar}</div>
+        {/* Below 760px the bottom MobileTabBar is the pane selector, so the
+            header carries no tabs there -- the empty box stays as the flex
+            spacer that pushes the actions right. */}
+        <div className={styles.center}>{!isMobile && tabBar}</div>
 
-      <div className={styles.actions}>
-        <SupportButton variant="room" />
-        <BreakButton />
-        <UsersMenu users={users} currentUserId={currentUserId} name={name} onNameChange={onNameChange} isWide={isWide} />
-        <RunControls onRun={onRun} onStop={onStop} running={running} />
-        <RoomMenu
-          exportContent={exportContent}
-          themeName={themeName}
-          onCopyLink={copyRoomLink}
-          onPublish={() => setPublishOpen(true)}
-          onOpenTheme={() => setThemeDrawerOpen(true)}
-          onExport={handleExport}
-          onNewSession={openNewSession}
-          onTakeBreak={() => openBreakMode('menu')}
-          onFeedback={() => setFeedbackMode('feedback')}
-          onReport={() => setFeedbackMode('report')}
-          accountLoading={authLoading}
-          email={email}
-          isAnonymous={isAnonymous}
-          onLogin={() => setAuthMode('login')}
-          onLogout={() => void logout()}
+        <div className={styles.actions}>
+          <SupportButton variant="room" />
+          <BreakButton />
+          <UsersMenu users={users} currentUserId={currentUserId} name={name} onNameChange={onNameChange} isWide={isWide} />
+          <RunControls onRun={onRun} onStop={onStop} running={running} />
+          <RoomMenu
+            exportContent={exportContent}
+            themeName={themeName}
+            onCopyLink={copyRoomLink}
+            onPublish={() => setPublishOpen(true)}
+            onOpenTheme={() => setThemeDrawerOpen(true)}
+            onExport={handleExport}
+            onNewSession={openNewSession}
+            onTakeBreak={() => openBreakMode('menu')}
+            onFeedback={() => setFeedbackMode('feedback')}
+            onReport={() => setFeedbackMode('report')}
+            accountLoading={authLoading}
+            email={email}
+            isAnonymous={isAnonymous}
+            onLogin={() => setAuthMode('login')}
+            onLogout={() => void logout()}
+          />
+        </div>
+
+        {/* Mounted here (both workspaces render Header) and opened through a
+            tiny store, so the Reconnecting banner can open it too. */}
+        <BreakGame />
+        <ThemeDrawer open={themeDrawerOpen} onClose={() => setThemeDrawerOpen(false)} />
+        <FeedbackDialog
+          open={feedbackMode !== null}
+          mode={feedbackMode ?? 'feedback'}
+          onOpenChange={(open) => {
+            if (!open) setFeedbackMode(null);
+          }}
         />
-      </div>
-
-      {/* Mounted here (both workspaces render Header) and opened through a
-          tiny store, so the Reconnecting banner can open it too. */}
-      <BreakGame />
-      <ThemeDrawer open={themeDrawerOpen} onClose={() => setThemeDrawerOpen(false)} />
-      <FeedbackDialog
-        open={feedbackMode !== null}
-        mode={feedbackMode ?? 'feedback'}
-        onOpenChange={(open) => {
-          if (!open) setFeedbackMode(null);
-        }}
-      />
-      <PublishDialog
-        open={publishOpen}
-        onOpenChange={setPublishOpen}
-        roomId={roomId}
-        code={publishCode}
-        isAnonymous={isAnonymous}
-        onToast={showToast}
-      />
-      <AuthModal
-        open={authMode !== null}
-        onOpenChange={(open) => {
-          if (!open) setAuthMode(null);
-        }}
-        initialMode="login"
-        // Opened from the Private switch: if they log in to an existing
-        // account instead of signing up, this room moves to that account and
-        // goes private in the same step (see loginWithPassword).
-        makePrivateRoomId={authMode === 'signup' ? roomId : undefined}
-        onSuccess={(how, details) => {
-          if (authMode !== 'signup') return;
-          if (how === 'signup') {
-            onMakePrivate();
-            showToast('Account created — this room is now private');
-          } else if (details?.claimedRoomIds.includes(roomId)) {
-            showToast('Logged in — this room is now private');
-          } else {
-            // Not a room this browser created anonymously, so the account
-            // that just logged in doesn't own it.
-            showToast('Logged in. Only the account that created a room can make it private');
-          }
-        }}
-      />
-      <Toast message={toast} bottomOffset={isMobile ? TOAST_BOTTOM_OFFSET_MOBILE : TOAST_BOTTOM_OFFSET} />
-    </header>
+        <PublishDialog
+          open={publishOpen}
+          onOpenChange={setPublishOpen}
+          roomId={roomId}
+          code={publishCode}
+          isAnonymous={isAnonymous}
+          onToast={showToast}
+        />
+        <AuthModal
+          open={authMode !== null}
+          onOpenChange={(open) => {
+            if (!open) setAuthMode(null);
+          }}
+          initialMode="login"
+          // Opened from the Private switch: if they log in to an existing
+          // account instead of signing up, this room moves to that account and
+          // goes private in the same step (see loginWithPassword).
+          makePrivateRoomId={authMode === 'signup' ? roomId : undefined}
+          onSuccess={(how, details) => {
+            if (authMode !== 'signup') return;
+            if (how === 'signup') {
+              onMakePrivate();
+              showToast('Account created — this room is now private');
+            } else if (details?.claimedRoomIds.includes(roomId)) {
+              showToast('Logged in — this room is now private');
+            } else {
+              // Not a room this browser created anonymously, so the account
+              // that just logged in doesn't own it.
+              showToast('Logged in. Only the account that created a room can make it private');
+            }
+          }}
+        />
+        <Toast message={toast} bottomOffset={isMobile ? TOAST_BOTTOM_OFFSET_MOBILE : TOAST_BOTTOM_OFFSET} />
+      </header>
+      <WhatsNewBar from="room" pythonRoomHref={pythonRoomHref} />
+    </>
   );
 }

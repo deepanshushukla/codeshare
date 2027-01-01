@@ -5,6 +5,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { generateSessionId } from '../lib/randomId';
 import type { SessionType } from '../features/session/sessionType';
 import { buildRoomPath } from '../lib/roomPath';
+import WhatsNewBar from '../features/whatsNew/WhatsNewBar';
 import ThemeButton from '../features/theme/ThemeButton';
 import ThemeDrawer from '../features/theme/ThemeDrawer';
 import { useRoomTransition } from '../features/transition/RoomTransitionProvider';
@@ -306,6 +307,8 @@ export default function Landing() {
           </DropdownMenu.Root>
         </div>
       </header>
+
+      <WhatsNewBar from="landing" pythonRoomHref={buildRoomPath(newRoomId, 'python', isPrivate)} />
 
       <ThemeDrawer open={themeDrawerOpen} onClose={() => setThemeDrawerOpen(false)} />
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
