@@ -327,18 +327,24 @@ describe('pane tabs in the header', () => {
     expect(center).toContain('margin-inline: auto;');
   });
 
-  test('.center stays the header flex spacer below 760px; only its contents hide', () => {
+  test('tabs sit at the true centre: .start and .actions split the width; below 760px only the tab row hides', () => {
     const scss = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), 'Header.module.scss'),
       'utf8',
     );
+    const block = (selector: string) => {
+      const from = scss.indexOf(`${selector} {`);
+      return scss.slice(from, scss.indexOf('\n}\n', from));
+    };
+    // The tab row used to be centred only in the gap between the logo and the
+    // (much wider) actions, so it sat well left of centre. Giving the logo
+    // side and the actions side the same flex share centres it in the header,
+    // and keeps the actions pushed right when the tab row is hidden.
+    expect(block('.start')).toContain('flex: 1 1 0;');
+    expect(block('.actions')).toContain('flex: 1 1 0;');
+    expect(block('.actions')).toContain('justify-content: flex-end;');
     const center = scss.slice(scss.indexOf('.center {'), scss.indexOf('.actions {'));
-    // `.center` is the header's ONLY `flex: 1` child -- `.logo`, `.roomChip`
-    // and `.actions` are all `flex: none`. `display: none` on the element
-    // itself (what this used to do) removed the sole flexible spacer, bunching
-    // every control against the left edge with dead space to the right of Run.
-    // The tab row inside it is what must hide at that width, not the box.
-    expect(center).toContain('flex: 1;');
+    expect(center).toContain('flex: 0 1 auto;');
 
     const narrow = center.slice(center.indexOf('@media (max-width: 759px)'));
     expect(narrow).toContain('display: none;');

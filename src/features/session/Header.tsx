@@ -157,51 +157,55 @@ export default function Header({
   return (
     <>
       <header className={styles.header}>
-        <Link to="/" className={styles.logo} title="Home" aria-label="Home">
-          <span className={styles.brace}>{'{'}</span>
-          {/* CSS-hidden below 760px, where only the braces remain as a mark. */}
-          <span className={styles.wordmark}>CodeShare</span>
-          <span className={styles.brace}>{'}'}</span>
-        </Link>
+        {/* Logo + privacy switch, as one box sized like .actions so the tab row
+            between them sits at the header's true centre. */}
+        <div className={styles.start}>
+          <Link to="/" className={styles.logo} title="Home" aria-label="Home">
+            <span className={styles.brace}>{'{'}</span>
+            {/* CSS-hidden below 760px, where only the braces remain as a mark. */}
+            <span className={styles.wordmark}>CodeShare</span>
+            <span className={styles.brace}>{'}'}</span>
+          </Link>
 
-        {/* Owner-only. Server-enforced too (RLS + a trigger on `sessions`, see
-            useSession's setPrivacy) -- this is the affordance, not the guard. A
-            room with no owner (made anonymously, owner_id null) has isOwner
-            false for everyone, so nobody gets the switch there. */}
-        {isOwner && (
-          <span className={styles.nudgeAnchor}>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isPrivate}
-              aria-label="Private room"
-              className={styles.privacySwitch}
-              onClick={() => {
-                dismissNudge();
-                if (canMakePrivate) setAuthMode('signup');
-                else onTogglePrivacy();
-              }}
-              title={
-                canMakePrivate
-                  ? 'Sign up to make this room private'
-                  : isPrivate
-                    ? 'Private — only you can open this room. Click to make it public.'
-                    : 'Public — anyone with the link can open it. Click to make it private.'
-              }
-            >
-              {isPrivate ? <Lock size={14} aria-hidden="true" /> : <Globe size={14} aria-hidden="true" />}
-              <span className={styles.privacyLabel}>{isPrivate ? 'Private' : 'Public'}</span>
-              <span className={styles.track} aria-hidden="true">
-                <span className={styles.thumb} />
-              </span>
-            </button>
-            <PrivacyNudge enabled={nudgeEnabled} onDismiss={() => setNudgeDismissed(true)} align="left" />
-          </span>
-        )}
+          {/* Owner-only. Server-enforced too (RLS + a trigger on `sessions`, see
+              useSession's setPrivacy) -- this is the affordance, not the guard. A
+              room with no owner (made anonymously, owner_id null) has isOwner
+              false for everyone, so nobody gets the switch there. */}
+          {isOwner && (
+            <span className={styles.nudgeAnchor}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPrivate}
+                aria-label="Private room"
+                className={styles.privacySwitch}
+                onClick={() => {
+                  dismissNudge();
+                  if (canMakePrivate) setAuthMode('signup');
+                  else onTogglePrivacy();
+                }}
+                title={
+                  canMakePrivate
+                    ? 'Sign up to make this room private'
+                    : isPrivate
+                      ? 'Private — only you can open this room. Click to make it public.'
+                      : 'Public — anyone with the link can open it. Click to make it private.'
+                }
+              >
+                {isPrivate ? <Lock size={14} aria-hidden="true" /> : <Globe size={14} aria-hidden="true" />}
+                <span className={styles.privacyLabel}>{isPrivate ? 'Private' : 'Public'}</span>
+                <span className={styles.track} aria-hidden="true">
+                  <span className={styles.thumb} />
+                </span>
+              </button>
+              <PrivacyNudge enabled={nudgeEnabled} onDismiss={() => setNudgeDismissed(true)} align="left" />
+            </span>
+          )}
+        </div>
 
         {/* Below 760px the bottom MobileTabBar is the pane selector, so the
-            header carries no tabs there -- the empty box stays as the flex
-            spacer that pushes the actions right. */}
+            header carries no tabs there; .start and .actions still split the
+            width, so the actions stay right-aligned. */}
         <div className={styles.center}>{!isMobile && tabBar}</div>
 
         <div className={styles.actions}>

@@ -18,6 +18,22 @@
   }
 }
 
+// .start (logo + privacy switch) and .actions share the free width equally
+// (flex: 1 1 0), so .center -- the tab row -- lands at the header's true
+// centre however wide the actions get. Neither drops below its content
+// (min-width: auto); when space runs out, .center is the one that shrinks
+// and scrolls.
+.start {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  @media (max-width: 479px) {
+    gap: 6px;
+  }
+}
+
 .logo {
   height: 36px;
   display: flex;
@@ -150,7 +166,7 @@
 // margins absorb it symmetrically) and collapses to 0 when there is not,
 // leaving the whole row scrollable.
 .center {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   justify-content: flex-start;
@@ -183,12 +199,9 @@
     // rather than unmounted: `tabs` and the Alt+1-5 shortcut stay live, so
     // crossing back over the breakpoint restores the pane set unchanged.
     //
-    // Only the CONTENTS are hidden, never `.center` itself: it is the header's
-    // ONLY `flex: 1` child (`.logo`, the privacy switch and `.actions` are all
-    // `flex: none`), so `display: none` on the element removed the sole
-    // flexible spacer and bunched every control against the left edge with
-    // dead space to the right of Run. Keeping the empty box at `flex: 1`
-    // preserves the handoff's logo-left / actions-right header at every width.
+    // Only the CONTENTS are hidden; `.start` and `.actions` split the width
+    // around the (then empty) `.center`, so the logo stays left and the
+    // actions right at every width.
     @media (max-width: 759px) {
       display: none;
     }
@@ -196,8 +209,9 @@
 }
 
 .actions {
-  flex: none;
+  flex: 1 1 0;
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-2);
 
